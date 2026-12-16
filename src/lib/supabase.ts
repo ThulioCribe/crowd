@@ -40,4 +40,16 @@ export type Medication = {
   times: string[]; // "HH:MM"
   active: boolean;
   created_at: string;
+  instructions: string | null;
+  stock: number | null;
+  pills_per_dose: number;
+};
+
+export type MedicationLog = {
+  id: string;
+  user_id: string;
+  medication_id: string;
+  scheduled_time: string;
+  taken_on: string; // YYYY-MM-DD
+  taken_at: string;
 };

@@ -31,7 +31,7 @@ export default function TabsLayout() {
       />
       <Tabs.Screen
         name="remedios"
-        options={{ title: 'Remédios', headerTitle: 'Meus remédios', tabBarIcon: ({ color }) => <PillIcon color={String(color)} /> }}
+        options={{ title: 'Remédios', headerShown: false, tabBarIcon: ({ color }) => <PillIcon color={String(color)} /> }}
       />
     </Tabs>
   );
