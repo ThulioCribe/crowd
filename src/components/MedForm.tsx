@@ -1,6 +1,7 @@
 import { useEffect, useState, type ComponentProps } from 'react';
 import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { COMMON_MEDS, searchMeds } from '../lib/medCatalog';
 import { parseTime } from '../lib/reminders';
 import type { Medication } from '../lib/supabase';
 import { Button, colors } from './ui';
@@ -14,7 +15,14 @@ export type MedDraft = {
   pills_per_dose: number;
 };
 
-const PRESET_TIMES = ['06:00', '08:00', '12:00', '14:00', '18:00', '20:00', '22:00'];
+const PRESET_TIMES = ['06:00', '07:00', '08:00', '10:00', '12:00', '14:00', '16:00', '18:00', '20:00', '22:00'];
+const FREQUENCIES: { label: string; times: string[] }[] = [
+  { label: '1x ao dia', times: ['08:00'] },
+  { label: '2x ao dia', times: ['08:00', '20:00'] },
+  { label: '3x ao dia', times: ['06:00', '14:00', '22:00'] },
+  { label: '4x ao dia', times: ['06:00', '12:00', '18:00', '00:00'] },
+];
+const MED_NAMES = new Set(COMMON_MEDS.map((m) => m.name));
 const INSTRUCTIONS = ['Em jejum', 'Com comida', 'Após o café', 'Após o almoço', 'Após o jantar', 'Antes de dormir'];
 
 function normalize(value: string) {
@@ -44,6 +52,7 @@ export function MedForm({
   const [perDose, setPerDose] = useState('1');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const suggestions = name.trim() && !MED_NAMES.has(name.trim()) ? searchMeds(name) : [];
 
   useEffect(() => {
     if (!visible) return;
@@ -106,29 +115,122 @@ export function MedForm({
             paddingBottom: 12,
           }}
         >
-          <Pressable onPress={onClose} hitSlop={10}>
-            <Text style={{ fontSize: 17, fontWeight: '600', color: colors.muted }}>Cancelar</Text>
+          <Pressable
+            onPress={onClose}
+            hitSlop={10}
+            accessibilityRole="button"
+            accessibilityLabel="Voltar para meus remédios"
+            style={({ pressed }) => ({
+              flexDirection: 'row',
+              alignItems: 'center',
+              gap: 4,
+              minHeight: 44,
+              paddingHorizontal: 14,
+              borderRadius: 12,
+              backgroundColor: pressed ? '#F3C5C9' : '#FBE9EB',
+            })}
+          >
+            <Text style={{ fontSize: 22, fontWeight: '700', color: colors.primary, marginTop: -2 }}>‹</Text>
+            <Text style={{ fontSize: 17, fontWeight: '700', color: colors.primary }}>Voltar</Text>
           </Pressable>
           <Text style={{ fontSize: 18, fontWeight: '800', color: colors.text }}>{initial ? 'Editar remédio' : 'Novo remédio'}</Text>
-          <View style={{ width: 70 }} />
+          <View style={{ width: 96 }} />
         </View>
 
         <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 20, paddingBottom: insets.bottom + 32, gap: 18 }}>
-          <Field label="Nome do remédio" value={name} onChangeText={setName} placeholder="Ex.: Losartana" autoCapitalize="words" />
+          <View style={{ gap: 10 }}>
+            <Field label="Nome do remédio" value={name} onChangeText={setName} placeholder="Digite ou escolha abaixo" autoCapitalize="words" />
+            {suggestions.length > 0 && (
+              <View style={{ backgroundColor: '#fff', borderRadius: 14, borderWidth: 1, borderColor: colors.border, overflow: 'hidden' }}>
+                {suggestions.map((m, i) => (
+                  <Pressable
+                    key={m.name}
+                    onPress={() => setName(m.name)}
+                    style={({ pressed }) => ({
+                      paddingHorizontal: 14,
+                      paddingVertical: 12,
+                      borderTopWidth: i === 0 ? 0 : 1,
+                      borderTopColor: '#F0EBE9',
+                      backgroundColor: pressed ? '#F7F3F2' : '#fff',
+                    })}
+                  >
+                    <Text style={{ fontSize: 17, fontWeight: '700', color: colors.text }}>{m.name}</Text>
+                    <Text style={{ fontSize: 14, color: colors.muted }}>{m.kind}</Text>
+                  </Pressable>
+                ))}
+              </View>
+            )}
+            {!initial && !name.trim() && (
+              <>
+                <Text style={{ fontSize: 14, fontWeight: '700', color: colors.muted }}>MAIS USADOS NO TRATAMENTO DO CORAÇÃO</Text>
+                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+                  {COMMON_MEDS.map((m) => (
+                    <Pressable
+                      key={m.name}
+                      onPress={() => setName(m.name)}
+                      accessibilityRole="button"
+                      accessibilityHint={m.kind}
+                      style={({ pressed }) => ({
+                        width: '48%',
+                        flexGrow: 1,
+                        padding: 12,
+                        borderRadius: 14,
+                        borderWidth: 1,
+                        borderColor: colors.border,
+                        backgroundColor: pressed ? '#FBE9EB' : '#fff',
+                      })}
+                    >
+                      <Text style={{ fontSize: 16, fontWeight: '700', color: colors.text }} numberOfLines={1}>
+                        {m.name.replace(' (ácido acetilsalicílico)', '')}
+                      </Text>
+                      <Text style={{ fontSize: 13, color: colors.muted }} numberOfLines={1}>
+                        {m.kind}
+                      </Text>
+                    </Pressable>
+                  ))}
+                </View>
+              </>
+            )}
+          </View>
           <Field label="Dose (como o médico receitou)" value={dose} onChangeText={setDose} placeholder="Ex.: 1 comprimido de 50 mg" />
 
           <View style={{ gap: 10 }}>
             <Text style={label}>Horários</Text>
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+              {FREQUENCIES.map((f) => {
+                const on = f.times.length === times.length && f.times.every((t) => times.includes(t));
+                return (
+                  <Pressable
+                    key={f.label}
+                    onPress={() => setTimes([...f.times].sort())}
+                    style={{
+                      flexGrow: 1,
+                      minHeight: 44,
+                      paddingHorizontal: 10,
+                      borderRadius: 12,
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      backgroundColor: on ? colors.text : '#F1ECEA',
+                    }}
+                  >
+                    <Text style={{ fontSize: 15, fontWeight: '700', color: on ? '#fff' : colors.text }}>{f.label}</Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+            <Text style={{ fontSize: 14, color: colors.muted }}>Ou toque nos horários receitados:</Text>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
               {[...new Set([...PRESET_TIMES, ...times])].sort().map((t) => (
-                <Chip key={t} text={t} on={times.includes(t)} onPress={() => toggleTime(t)} />
+                <View key={t} style={{ width: '18%', minWidth: 58, flexGrow: 1 }}>
+                  <Chip compact text={t} on={times.includes(t)} onPress={() => toggleTime(t)} />
+                </View>
               ))}
             </View>
             <View style={{ flexDirection: 'row', gap: 8 }}>
               <TextInput
                 value={customTime}
                 onChangeText={setCustomTime}
-                placeholder="Outro horário, ex.: 07:30"
+                placeholder="Outro: 07:30"
                 placeholderTextColor="#A9A1A1"
                 keyboardType="numbers-and-punctuation"
                 onSubmitEditing={addCustom}
@@ -201,15 +303,16 @@ function Field({ label: text, ...props }: ComponentProps<typeof TextInput> & { l
   );
 }
 
-function Chip({ text, on, onPress }: { text: string; on: boolean; onPress: () => void }) {
+function Chip({ text, on, onPress, compact }: { text: string; on: boolean; onPress: () => void; compact?: boolean }) {
   return (
     <Pressable
       onPress={onPress}
       accessibilityRole="button"
       accessibilityState={{ selected: on }}
       style={{
-        paddingHorizontal: 14,
-        minHeight: 42,
+        paddingHorizontal: compact ? 0 : 14,
+        minHeight: compact ? 46 : 42,
+        alignItems: 'center',
         justifyContent: 'center',
         borderRadius: 999,
         borderWidth: 1.5,
@@ -217,7 +320,9 @@ function Chip({ text, on, onPress }: { text: string; on: boolean; onPress: () =>
         backgroundColor: on ? colors.primary : '#fff',
       }}
     >
-      <Text style={{ fontSize: 15, fontWeight: '700', color: on ? '#fff' : colors.text }}>{text}</Text>
+      <Text numberOfLines={1} style={{ fontSize: compact ? 16 : 15, fontWeight: '700', color: on ? '#fff' : colors.text }}>
+        {text}
+      </Text>
     </Pressable>
   );
 }

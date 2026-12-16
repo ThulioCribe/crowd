@@ -142,7 +142,7 @@ export default function Remedios() {
     <>
       <ScrollView
         style={{ flex: 1, backgroundColor: colors.bg }}
-        contentContainerStyle={{ paddingBottom: 32 }}
+        contentContainerStyle={{ paddingBottom: 100 }}
         refreshControl={
           <RefreshControl
             refreshing={refreshing}
@@ -252,12 +252,31 @@ export default function Remedios() {
           )}
 
           {/* List */}
-          <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 4 }}>
-            <Text style={{ fontSize: 22, fontWeight: '800', color: colors.text }}>Minha lista</Text>
-            <Pressable onPress={openNew} hitSlop={8} accessibilityRole="button">
-              <Text style={{ fontSize: 16, fontWeight: '700', color: colors.primary }}>+ Adicionar</Text>
-            </Pressable>
-          </View>
+          <Text style={{ fontSize: 22, fontWeight: '800', color: colors.text, marginTop: 4 }}>Minha lista</Text>
+          <Pressable
+            onPress={openNew}
+            accessibilityRole="button"
+            accessibilityLabel="Adicionar remédio"
+            style={({ pressed }) => ({
+              flexDirection: 'row',
+              alignItems: 'center',
+              gap: 14,
+              padding: 16,
+              borderRadius: 20,
+              borderWidth: 2,
+              borderStyle: 'dashed',
+              borderColor: colors.primary,
+              backgroundColor: pressed ? '#FBE9EB' : '#FFF8F8',
+            })}
+          >
+            <View style={{ width: 52, height: 52, borderRadius: 26, backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center' }}>
+              <Text style={{ fontSize: 32, fontWeight: '600', color: '#fff', marginTop: -3 }}>+</Text>
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={{ fontSize: 19, fontWeight: '800', color: colors.primary }}>Adicionar remédio</Text>
+              <Text style={{ fontSize: 14, color: colors.muted }}>Escolha da lista ou digite o nome da receita</Text>
+            </View>
+          </Pressable>
 
           {meds.map((m) => {
             const perDay = m.times.length * (Number(m.pills_per_dose) || 1);
@@ -323,6 +342,34 @@ export default function Remedios() {
           </Text>
         </View>
       </ScrollView>
+
+      {meds.length > 0 && (
+        <Pressable
+          onPress={openNew}
+          accessibilityRole="button"
+          accessibilityLabel="Adicionar remédio"
+          style={({ pressed }) => ({
+            position: 'absolute',
+            right: 20,
+            bottom: 20,
+            flexDirection: 'row',
+            alignItems: 'center',
+            gap: 8,
+            paddingHorizontal: 20,
+            height: 58,
+            borderRadius: 29,
+            backgroundColor: pressed ? '#8E1020' : colors.primary,
+            shadowColor: '#3B0A12',
+            shadowOpacity: 0.3,
+            shadowRadius: 12,
+            shadowOffset: { width: 0, height: 6 },
+            elevation: 6,
+          })}
+        >
+          <Text style={{ fontSize: 28, fontWeight: '600', color: '#fff', marginTop: -3 }}>+</Text>
+          <Text style={{ fontSize: 17, fontWeight: '800', color: '#fff' }}>Remédio</Text>
+        </Pressable>
+      )}
 
       <MedForm
         visible={formOpen}
