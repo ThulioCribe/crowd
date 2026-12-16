@@ -192,6 +192,17 @@ export default function Login() {
 
             <Button title={mode === 'entrar' ? 'Entrar' : 'Criar minha conta'} onPress={submit} loading={busy} />
 
+            {mode === 'entrar' && (
+              <Pressable
+                onPress={() => router.push('/recuperar-senha')}
+                accessibilityRole="link"
+                hitSlop={8}
+                style={{ alignSelf: 'center', paddingVertical: 4 }}
+              >
+                <Text style={{ fontSize: 16, fontWeight: '600', color: colors.primary }}>Esqueci minha senha</Text>
+              </Pressable>
+            )}
+
             {mode === 'cadastrar' && (
               <Text style={{ fontSize: 14, lineHeight: 20, color: colors.muted }}>
                 Ao criar a conta, você concorda que suas medições sejam guardadas com segurança para o seu

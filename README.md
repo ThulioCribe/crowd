@@ -46,3 +46,18 @@ Os dados de saúde são dados sensíveis. Antes de lançar o app, ele precisa de
 - uma política de privacidade;
 - um termo de consentimento aceito pelo paciente no cadastro;
 - um projeto Supabase hospedado em região adequada, como São Paulo (`sa-east-1`).
+
+## Recuperação de senha
+
+O app recupera a senha por **código enviado por e-mail**. Ele não usa link, então funciona tanto no Expo Go quanto no app instalado. Para o código chegar, o modelo do e-mail no Supabase precisa mostrá-lo. Para configurar, siga estes passos:
+
+1. No Supabase, abra **Authentication → Emails → Reset Password**.
+2. Use o assunto: `Ritmo: seu código para criar uma nova senha`.
+3. Use este corpo:
+
+```html
+<h2>Recuperar senha do Ritmo</h2>
+<p>Use este código no aplicativo para criar uma nova senha:</p>
+<p style="font-size:28px;font-weight:bold;letter-spacing:6px">{{ .Token }}</p>
+<p>O código vale por pouco tempo. Se você não pediu a troca de senha, ignore este e-mail.</p>
+```
