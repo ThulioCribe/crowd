@@ -1,10 +1,10 @@
 import { useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { Alert, FlatList, Text, View } from 'react-native';
-import { Button, Card, Field, styles } from '../components/ui';
-import { useAuth } from '../lib/auth';
-import { parseTime, syncReminders } from '../lib/reminders';
-import { supabase, type Medication } from '../lib/supabase';
+import { Button, Card, Field, styles } from '../../components/ui';
+import { useAuth } from '../../lib/auth';
+import { parseTime, syncReminders } from '../../lib/reminders';
+import { supabase, type Medication } from '../../lib/supabase';
 
 function normalizeTimes(input: string): string[] | null {
   const parts = input.split(/[,\s]+/).filter(Boolean);

@@ -1,11 +1,11 @@
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { ScrollView, Text, View } from 'react-native';
-import { Button, Card, colors, styles } from '../components/ui';
-import { useAuth } from '../lib/auth';
-import { doctorLine, registryLine } from '../lib/clinic';
-import { classifyPressure } from '../lib/pressure';
-import { supabase, type PressureReading } from '../lib/supabase';
+import { Button, Card, colors, styles } from '../../components/ui';
+import { useAuth } from '../../lib/auth';
+import { doctorLine, registryLine } from '../../lib/clinic';
+import { classifyPressure } from '../../lib/pressure';
+import { supabase, type PressureReading } from '../../lib/supabase';
 
 export default function Inicio() {
   const { session } = useAuth();

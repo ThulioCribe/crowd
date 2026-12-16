@@ -1,6 +1,7 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { Alert, KeyboardAvoidingView, Platform, ScrollView, Text, View } from 'react-native';
+import { PulseIcon } from '../components/icons';
 import { Button, Card, Field, colors, styles } from '../components/ui';
 import { doctorLine, registryLine } from '../lib/clinic';
 import { isSupabaseConfigured, supabase } from '../lib/supabase';
@@ -47,7 +48,10 @@ export default function Login() {
         keyboardShouldPersistTaps="handled"
       >
         <View style={{ gap: 6 }}>
-          <Text style={[styles.title, { fontSize: 34, color: colors.primary }]}>Ritmo</Text>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+            <PulseIcon color={colors.primary} size={40} />
+            <Text style={[styles.title, { fontSize: 36, color: colors.primary }]}>Ritmo</Text>
+          </View>
           <Text style={styles.muted}>Acompanhamento do seu coração, junto com seu cardiologista.</Text>
           <Text style={[styles.muted, { fontWeight: '600' }]}>{doctorLine}</Text>
           <Text style={styles.muted}>{registryLine}</Text>

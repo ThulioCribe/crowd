@@ -1,11 +1,11 @@
 import { useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { Alert, FlatList, Text, View } from 'react-native';
-import { PressureChart } from '../components/PressureChart';
-import { Button, Card, Field, colors, styles } from '../components/ui';
-import { useAuth } from '../lib/auth';
-import { classifyPressure, isPlausibleReading } from '../lib/pressure';
-import { supabase, type PressureReading } from '../lib/supabase';
+import { PressureChart } from '../../components/PressureChart';
+import { Button, Card, Field, colors, styles } from '../../components/ui';
+import { useAuth } from '../../lib/auth';
+import { classifyPressure, isPlausibleReading } from '../../lib/pressure';
+import { supabase, type PressureReading } from '../../lib/supabase';
 
 export default function Pressao() {
   const { session } = useAuth();
