@@ -1,11 +1,11 @@
-// Doctor shown in the app. CFM rules ask for CRM (and RQE when the specialty
-// is named) wherever the doctor is identified.
+// Doctor shown in the app. CFM rules ask for CRM and RQE wherever the doctor
+// and the specialty are named. Checked on the CFM portal on 2026-12-16.
 export const clinic = {
   doctorName: 'Dr. Thiago Coelho Ribeiro',
+  specialty: 'Cardiologista',
   crm: 'CRM 52606/MG',
-  rqe: '' as string, // fill in before naming the specialty in the app
+  rqe: '70746', // Cardiologia
 };
 
-export const doctorLine = [clinic.doctorName, clinic.crm, clinic.rqe && `RQE ${clinic.rqe}`]
-  .filter(Boolean)
-  .join(' · ');
+export const doctorLine = `${clinic.doctorName} · ${clinic.specialty}`;
+export const registryLine = `${clinic.crm} · RQE ${clinic.rqe}`;
