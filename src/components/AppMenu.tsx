@@ -52,7 +52,7 @@ export function AppMenu({
     .join('')
     .toUpperCase();
 
-  function go(path: '/recuperar-senha' | '/pressao' | '/remedios') {
+  function go(path: '/perfil' | '/recuperar-senha' | '/pressao' | '/remedios') {
     onClose();
     router.push(path);
   }
@@ -94,6 +94,7 @@ export function AppMenu({
           </View>
         </View>
 
+        <Item icon={<PersonIcon />} label="Meus dados" hint="Telefone e endereço" onPress={() => go('/perfil')} />
         <Item icon={<ChartIcon />} label="Minha pressão" onPress={() => go('/pressao')} />
         <Item icon={<PillGlyph />} label="Meus remédios" onPress={() => go('/remedios')} />
         <Item icon={<KeyIcon />} label="Alterar senha" onPress={() => go('/recuperar-senha')} />
@@ -136,7 +137,7 @@ export function AppMenu({
   );
 }
 
-function Item({ icon, label, onPress }: { icon: ReactNode; label: string; onPress: () => void }) {
+function Item({ icon, label, hint, onPress }: { icon: ReactNode; label: string; hint?: string; onPress: () => void }) {
   return (
     <Pressable
       onPress={onPress}
@@ -152,7 +153,10 @@ function Item({ icon, label, onPress }: { icon: ReactNode; label: string; onPres
       })}
     >
       <View style={{ width: 40, height: 40, borderRadius: 12, backgroundColor: '#FBE9EB', alignItems: 'center', justifyContent: 'center' }}>{icon}</View>
-      <Text style={{ flex: 1, fontSize: 18, fontWeight: '600', color: colors.text }}>{label}</Text>
+      <View style={{ flex: 1 }}>
+        <Text style={{ fontSize: 18, fontWeight: '600', color: colors.text }}>{label}</Text>
+        {hint ? <Text style={{ fontSize: 14, color: colors.muted }}>{hint}</Text> : null}
+      </View>
       <Text style={{ fontSize: 22, color: '#C9C1BF' }}>›</Text>
     </Pressable>
   );
@@ -160,6 +164,14 @@ function Item({ icon, label, onPress }: { icon: ReactNode; label: string; onPres
 
 const stroke = { stroke: colors.primary, strokeWidth: 2, strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const, fill: 'none' };
 
+function PersonIcon() {
+  return (
+    <Svg width={22} height={22} viewBox="0 0 24 24">
+      <Path d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8Z" {...stroke} />
+      <Path d="M4.5 20a7.5 7.5 0 0 1 15 0" {...stroke} />
+    </Svg>
+  );
+}
 function ChartIcon() {
   return (
     <Svg width={22} height={22} viewBox="0 0 24 24">
