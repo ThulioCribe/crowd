@@ -16,9 +16,8 @@ O app não substitui a consulta médica, e isso aparece na tela inicial.
    ```bash
    npm install
    ```
-2. Crie um projeto no [Supabase](https://supabase.com) e rode o SQL de `supabase/migrations/20261216000000_init.sql`, pelo SQL Editor ou com `supabase db push`.
-3. Copie `.env.example` para `.env.local` e preencha com a URL e a chave pública (anon) do projeto.
-4. Inicie o app:
+2. O servidor já está pronto. É o projeto Supabase **ritmo**, na região de São Paulo, e o arquivo `.env` já aponta para ele. Esse arquivo guarda somente a chave pública, que é feita para ficar dentro do app. Para usar outro projeto, rode `supabase/migrations/20261216000000_init.sql` nele e troque os valores do `.env`.
+3. Inicie o app:
    ```bash
    npx expo start
    ```
