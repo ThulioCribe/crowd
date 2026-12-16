@@ -1,0 +1,43 @@
+import 'react-native-url-polyfill/auto';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { createClient } from '@supabase/supabase-js';
+
+const url = process.env.EXPO_PUBLIC_SUPABASE_URL;
+const anonKey = process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY;
+
+export const isSupabaseConfigured = Boolean(url && anonKey);
+
+// Placeholder values keep the app from crashing before .env is filled in;
+// the login screen warns when the project is not configured yet.
+export const supabase = createClient(
+  url ?? 'https://example.supabase.co',
+  anonKey ?? 'public-anon-key',
+  {
+    auth: {
+      storage: AsyncStorage,
+      autoRefreshToken: true,
+      persistSession: true,
+      detectSessionInUrl: false,
+    },
+  },
+);
+
+export type PressureReading = {
+  id: string;
+  user_id: string;
+  systolic: number;
+  diastolic: number;
+  pulse: number | null;
+  measured_at: string;
+  note: string | null;
+};
+
+export type Medication = {
+  id: string;
+  user_id: string;
+  name: string;
+  dose: string | null;
+  times: string[]; // "HH:MM"
+  active: boolean;
+  created_at: string;
+};
