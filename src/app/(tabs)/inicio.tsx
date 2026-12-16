@@ -242,6 +242,12 @@ export default function Inicio() {
           <Text style={{ fontSize: 26, color: '#C9C1BF' }}>›</Text>
         </Pressable>
 
+        {/* Shortcuts */}
+        <View style={{ flexDirection: 'row', gap: 12 }}>
+          <Shortcut title="Diário de saúde" hint="Peso e sintomas" onPress={() => router.push('/diario')} />
+          <Shortcut title="Orientações" hint="Cuidados do dia a dia" onPress={() => router.push('/orientacoes')} />
+        </View>
+
         {/* Emergency */}
         <View style={[card, { borderWidth: 1.5, borderColor: '#F3C5C9', shadowOpacity: 0, elevation: 0 }]}>
           <Text style={{ fontSize: 18, fontWeight: '800', color: colors.text }}>Sinais de alerta</Text>
@@ -305,5 +311,19 @@ function Stat({ value, label }: { value: string; label: string }) {
       </Text>
       <Text style={{ fontSize: 13, color: colors.muted, textAlign: 'center' }}>{label}</Text>
     </View>
+  );
+}
+
+function Shortcut({ title, hint, onPress }: { title: string; hint: string; onPress: () => void }) {
+  return (
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      style={({ pressed }) => [card, { flex: 1, padding: 16, gap: 4, backgroundColor: pressed ? '#FBF6F5' : '#fff' }]}
+    >
+      <Text style={{ fontSize: 17, fontWeight: '800', color: colors.text }}>{title}</Text>
+      <Text style={{ fontSize: 14, color: colors.muted }}>{hint}</Text>
+      <Text style={{ fontSize: 15, fontWeight: '700', color: colors.primary, marginTop: 4 }}>Abrir ›</Text>
+    </Pressable>
   );
 }

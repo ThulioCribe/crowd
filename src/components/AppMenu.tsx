@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
 import type { ReactNode } from 'react';
-import { Linking, Modal, Pressable, Text, View } from 'react-native';
+import { Linking, Modal, Pressable, ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Line, Path, Rect } from 'react-native-svg';
 import { clinic } from '../lib/clinic';
@@ -52,7 +52,7 @@ export function AppMenu({
     .join('')
     .toUpperCase();
 
-  function go(path: '/perfil' | '/agenda' | '/recuperar-senha' | '/pressao' | '/remedios') {
+  function go(path: '/perfil' | '/agenda' | '/diario' | '/orientacoes' | '/privacidade' | '/recuperar-senha' | '/pressao' | '/remedios') {
     onClose();
     router.push(path);
   }
@@ -72,12 +72,11 @@ export function AppMenu({
           borderTopLeftRadius: 28,
           borderTopRightRadius: 28,
           paddingTop: 10,
-          paddingHorizontal: 20,
-          paddingBottom: insets.bottom + 20,
-          gap: 6,
+          maxHeight: '88%',
         }}
       >
         <View style={{ alignSelf: 'center', width: 44, height: 5, borderRadius: 3, backgroundColor: '#E2DCDA', marginBottom: 12 }} />
+        <ScrollView contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: insets.bottom + 20, gap: 6 }}>
 
         {/* Profile */}
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14, paddingBottom: 14, borderBottomWidth: 1, borderBottomColor: '#F0EBE9' }}>
@@ -96,9 +95,12 @@ export function AppMenu({
 
         <Item icon={<PersonIcon />} label="Meus dados" hint="Telefone e endereço" onPress={() => go('/perfil')} />
         <Item icon={<CalendarIcon />} label="Consultas e exames" hint="Datas e lembretes" onPress={() => go('/agenda')} />
+        <Item icon={<ScaleIcon />} label="Diário de saúde" hint="Peso e sintomas" onPress={() => go('/diario')} />
+        <Item icon={<BookIcon />} label="Orientações" hint="Cuidados com o coração" onPress={() => go('/orientacoes')} />
         <Item icon={<ChartIcon />} label="Minha pressão" onPress={() => go('/pressao')} />
         <Item icon={<PillGlyph />} label="Meus remédios" onPress={() => go('/remedios')} />
         <Item icon={<KeyIcon />} label="Alterar senha" onPress={() => go('/recuperar-senha')} />
+        <Item icon={<ShieldIcon />} label="Privacidade e dados" onPress={() => go('/privacidade')} />
         <Item
           icon={<PhoneIcon />}
           label="Emergência: ligar 192"
@@ -133,6 +135,7 @@ export function AppMenu({
         >
           <Text style={{ fontSize: 17, fontWeight: '700', color: colors.danger }}>Sair da conta</Text>
         </Pressable>
+        </ScrollView>
       </View>
     </Modal>
   );
@@ -178,6 +181,30 @@ function CalendarIcon() {
     <Svg width={22} height={22} viewBox="0 0 24 24">
       <Rect x={3.5} y={5} width={17} height={15} rx={2.5} {...stroke} />
       <Path d="M3.5 10h17M8 3v4M16 3v4" {...stroke} />
+    </Svg>
+  );
+}
+function ScaleIcon() {
+  return (
+    <Svg width={22} height={22} viewBox="0 0 24 24">
+      <Rect x={3.5} y={3.5} width={17} height={17} rx={4} {...stroke} />
+      <Path d="M8 9a5 5 0 0 1 8 0M12 9l1.5-2" {...stroke} />
+    </Svg>
+  );
+}
+function BookIcon() {
+  return (
+    <Svg width={22} height={22} viewBox="0 0 24 24">
+      <Path d="M4 5.5A1.5 1.5 0 0 1 5.5 4H11v16H5.5A1.5 1.5 0 0 1 4 18.5Z" {...stroke} />
+      <Path d="M20 5.5A1.5 1.5 0 0 0 18.5 4H13v16h5.5a1.5 1.5 0 0 0 1.5-1.5Z" {...stroke} />
+    </Svg>
+  );
+}
+function ShieldIcon() {
+  return (
+    <Svg width={22} height={22} viewBox="0 0 24 24">
+      <Path d="M12 3 4.5 6v5.5c0 4.5 3.2 8 7.5 9.5 4.3-1.5 7.5-5 7.5-9.5V6Z" {...stroke} />
+      <Path d="m9 12 2 2 4-4" {...stroke} />
     </Svg>
   );
 }

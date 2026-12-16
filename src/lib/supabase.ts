@@ -65,3 +65,14 @@ export type Appointment = {
   done: boolean;
   created_at: string;
 };
+
+export type HealthLog = {
+  id: string;
+  user_id: string;
+  logged_on: string; // YYYY-MM-DD
+  weight_kg: number | null;
+  symptoms: string[];
+  swelling: boolean;
+  note: string | null;
+  created_at: string;
+};

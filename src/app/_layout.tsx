@@ -13,6 +13,9 @@ export default function RootLayout() {
         <Stack.Screen name="recuperar-senha" />
         <Stack.Screen name="perfil" />
         <Stack.Screen name="agenda" />
+        <Stack.Screen name="diario" />
+        <Stack.Screen name="orientacoes" />
+        <Stack.Screen name="privacidade" />
         <Stack.Screen name="(tabs)" />
       </Stack>
     </AuthProvider>
