@@ -63,7 +63,13 @@ export default function Agenda() {
   const [editing, setEditing] = useState<Appointment | null>(null);
   const [showPast, setShowPast] = useState(false);
 
-  const load = useCallback(async () => {
+  const load = useCallback(async (syncClinic = true) => {
+    if (syncClinic) {
+      // Bring in appointments the clinic booked in its Google Calendar (fails silently offline).
+      try {
+        await supabase.functions.invoke('sync-clinic-calendar', { method: 'POST' });
+      } catch {}
+    }
     const { data } = await supabase.from('appointments').select('*').order('scheduled_at');
     const list = data ?? [];
     setItems(list);
@@ -82,7 +88,7 @@ export default function Agenda() {
 
   async function markDone(a: Appointment) {
     await supabase.from('appointments').update({ done: !a.done }).eq('id', a.id);
-    load();
+    load(false);
   }
 
   function remove(a: Appointment) {
@@ -93,13 +99,13 @@ export default function Agenda() {
         style: 'destructive',
         onPress: async () => {
           await supabase.from('appointments').delete().eq('id', a.id);
-          load();
+          load(false);
         },
       },
     ]);
   }
 
-  async function save(draft: Omit<Appointment, 'id' | 'user_id' | 'done' | 'created_at'>): Promise<string | null> {
+  async function save(draft: Omit<Appointment, 'id' | 'user_id' | 'done' | 'created_at' | 'source' | 'external_id'>): Promise<string | null> {
     if (!session) return 'Sessão expirada. Entre de novo.';
     const { error } = editing
       ? await supabase.from('appointments').update(draft).eq('id', editing.id)
@@ -107,7 +113,7 @@ export default function Agenda() {
     if (error) return 'Não foi possível salvar. Verifique a internet e tente de novo.';
     setFormOpen(false);
     setEditing(null);
-    await load();
+    await load(false);
     return null;
   }
 
@@ -226,11 +232,19 @@ function ApptCard({
             {a.kind === 'exame' ? 'EXAME' : 'CONSULTA'}
             {a.done ? ' · REALIZADO' : ''}
           </Text>
+          {a.source === 'clinic' && (
+            <View style={{ alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: '#EAF3EC', borderRadius: 999, paddingHorizontal: 8, paddingVertical: 2, marginVertical: 2 }}>
+              <Text style={{ fontSize: 12, fontWeight: '800', color: GREEN }}>✓ Marcado pelo consultório</Text>
+            </View>
+          )}
           <Text style={{ fontSize: 18, fontWeight: '800', color: colors.text }}>{a.title}</Text>
           <Text style={{ fontSize: 15, color: colors.text }}>{whenLabel(a.scheduled_at)}</Text>
           {a.location ? <Text style={{ fontSize: 14, color: colors.muted }}>📍 {a.location}</Text> : null}
         </View>
       </View>
+      {a.source === 'clinic' && !a.done && (
+        <Text style={{ fontSize: 14, lineHeight: 20, color: colors.muted }}>Para remarcar ou cancelar, fale com o consultório.</Text>
+      )}
       {a.notes ? (
         <View style={{ backgroundColor: '#F7F3F2', borderRadius: 12, padding: 10 }}>
           <Text style={{ fontSize: 15, lineHeight: 21, color: colors.text }}>{a.notes}</Text>
@@ -238,8 +252,12 @@ function ApptCard({
       ) : null}
       <View style={{ flexDirection: 'row', gap: 8 }}>
         <Small text={a.done ? 'Desfazer' : '✓ Realizado'} onPress={onDone} color={a.done ? undefined : GREEN} />
-        <Small text="Editar" onPress={onEdit} />
-        <Small text="Excluir" onPress={onDelete} color={colors.danger} />
+        {a.source !== 'clinic' && (
+          <>
+            <Small text="Editar" onPress={onEdit} />
+            <Small text="Excluir" onPress={onDelete} color={colors.danger} />
+          </>
+        )}
       </View>
     </View>
   );
@@ -274,7 +292,7 @@ function ApptForm({
   visible: boolean;
   initial: Appointment | null;
   onClose: () => void;
-  onSave: (d: Omit<Appointment, 'id' | 'user_id' | 'done' | 'created_at'>) => Promise<string | null>;
+  onSave: (d: Omit<Appointment, 'id' | 'user_id' | 'done' | 'created_at' | 'source' | 'external_id'>) => Promise<string | null>;
 }) {
   const insets = useSafeAreaInsets();
   const [kind, setKind] = useState<Appointment['kind']>('consulta');

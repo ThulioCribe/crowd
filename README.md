@@ -61,3 +61,26 @@ O app recupera a senha por **código enviado por e-mail**. Ele não usa link, en
 <p style="font-size:28px;font-weight:bold;letter-spacing:6px">{{ .Token }}</p>
 <p>O código vale por pouco tempo. Se você não pediu a troca de senha, ignore este e-mail.</p>
 ```
+
+## Consultas marcadas pelo consultório (Google Agenda)
+
+O consultório marca a consulta no Google Agenda e coloca o **e-mail do paciente**, o mesmo que ele usa no app, como **convidado**. Quando o paciente abre a aba Consultas, o app traz essa consulta sozinho. Ela aparece com a etiqueta "Marcado pelo consultório" e já ativa os lembretes. Se o consultório remarcar ou cancelar no Google Agenda, o app atualiza na próxima vez que o paciente abrir a aba.
+
+Quem faz isso é a função `supabase/functions/sync-clinic-calendar`, que já está publicada no Supabase. Para ela funcionar, a configuração precisa ser feita uma única vez:
+
+1. **Google Cloud** (console.cloud.google.com), com a conta do consultório:
+   - Crie um projeto, por exemplo "Ritmo".
+   - Em "APIs e serviços", ative a **Google Calendar API**.
+   - Em "IAM e administrador", vá a "Contas de serviço", crie uma conta de serviço e, em "Chaves", gere uma chave do tipo **JSON**. Guarde esse arquivo com cuidado, porque ele é uma senha.
+2. **Google Agenda do consultório**:
+   - Abra as configurações da agenda e vá a "Compartilhar com pessoas específicas".
+   - Adicione o e-mail da conta de serviço, que termina em `iam.gserviceaccount.com`, com a permissão **"Ver todos os detalhes do evento"**.
+   - Em "Integrar agenda", copie o **ID da agenda**.
+3. **Supabase**: entre em Edge Functions, depois Secrets, e crie dois segredos:
+   - `GOOGLE_SERVICE_ACCOUNT_JSON`: cole todo o conteúdo do arquivo JSON.
+   - `GOOGLE_CALENDAR_ID`: cole o ID da agenda.
+
+Algumas dicas de uso:
+- Use um evento por paciente.
+- Se o título tiver o nome de um exame, como "Ecocardiograma", ele aparece no app como exame.
+- O local e a descrição do evento aparecem para o paciente.

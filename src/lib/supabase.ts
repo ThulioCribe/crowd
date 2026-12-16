@@ -64,6 +64,8 @@ export type Appointment = {
   notes: string | null;
   done: boolean;
   created_at: string;
+  source: 'patient' | 'clinic';
+  external_id: string | null;
 };
 
 export type HealthLog = {
