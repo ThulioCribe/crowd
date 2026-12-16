@@ -1,6 +1,7 @@
 import { useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { Alert, FlatList, Text, View } from 'react-native';
+import { PressureChart } from '../components/PressureChart';
 import { Button, Card, Field, colors, styles } from '../components/ui';
 import { useAuth } from '../lib/auth';
 import { classifyPressure, isPlausibleReading } from '../lib/pressure';
@@ -19,7 +20,8 @@ export default function Pressao() {
       .from('pressure_readings')
       .select('*')
       .order('measured_at', { ascending: false })
-      .limit(60);
+      .gte('measured_at', new Date(Date.now() - 90 * 24 * 60 * 60 * 1000).toISOString())
+      .limit(500);
     setReadings(data ?? []);
   }, []);
 
@@ -67,6 +69,7 @@ export default function Pressao() {
       data={readings}
       keyExtractor={(r) => r.id}
       ListHeaderComponent={
+        <>
         <Card style={{ marginBottom: 8 }}>
           <Text style={styles.h2}>Nova medição</Text>
           <View style={{ flexDirection: 'row', gap: 12 }}>
@@ -82,6 +85,11 @@ export default function Pressao() {
           </View>
           <Button title="Salvar medição" onPress={save} loading={busy} />
         </Card>
+        <Card style={{ marginBottom: 8 }}>
+          <PressureChart readings={readings} />
+        </Card>
+        <Text style={[styles.h2, { marginBottom: 4 }]}>Histórico</Text>
+        </>
       }
       ListEmptyComponent={<Text style={styles.muted}>Suas medições aparecem aqui.</Text>}
       renderItem={({ item }) => {
