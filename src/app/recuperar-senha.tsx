@@ -72,7 +72,7 @@ export default function RecuperarSenha() {
       });
       return;
     }
-    router.replace('/inicio');
+    router.replace('/');
   }
 
   return (

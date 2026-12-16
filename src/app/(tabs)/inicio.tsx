@@ -6,6 +6,7 @@ import { AppMenu, MenuButton } from '../../components/AppMenu';
 import { PillIcon, PulseIcon } from '../../components/icons';
 import { Button, colors } from '../../components/ui';
 import { useAuth } from '../../lib/auth';
+import { setSharing, useProfileAccess } from '../../lib/role';
 import { clinic } from '../../lib/clinic';
 import { classifyPressure } from '../../lib/pressure';
 import { supabase, type Appointment, type Medication, type PressureReading } from '../../lib/supabase';
@@ -37,6 +38,8 @@ export default function Inicio() {
   const [nextAppt, setNextAppt] = useState<Appointment | null>(null);
   const [refreshing, setRefreshing] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
+  const { sharing, refresh: refreshAccess } = useProfileAccess();
+  const [sharingBusy, setSharingBusy] = useState(false);
   const firstName = String(session?.user.user_metadata?.full_name ?? '').split(' ')[0];
 
   const load = useCallback(async () => {
@@ -157,6 +160,28 @@ export default function Inicio() {
           )}
           <Button title={last ? 'Registrar nova medição' : 'Registrar primeira medição'} onPress={() => router.push('/pressao')} />
         </View>
+
+        {/* Consent to share with the doctor */}
+        {sharing === false && (
+          <View style={[card, { borderWidth: 1.5, borderColor: '#F3C5C9' }]}>
+            <Text style={{ fontSize: 18, fontWeight: '800', color: colors.text }}>Compartilhar com o seu médico?</Text>
+            <Text style={{ fontSize: 16, lineHeight: 23, color: colors.muted }}>
+              Permita que o {clinic.doctorName} veja suas medições de pressão, remédios, diário e consultas para acompanhar você entre
+              as consultas. Ele só consegue ver, não altera nada. Você pode desligar quando quiser em Privacidade e dados.
+            </Text>
+            <Button
+              title="Permitir"
+              loading={sharingBusy}
+              onPress={async () => {
+                if (!session) return;
+                setSharingBusy(true);
+                await setSharing(session.user.id, true);
+                await refreshAccess();
+                setSharingBusy(false);
+              }}
+            />
+          </View>
+        )}
 
         {/* Week summary */}
         {week && (

@@ -84,3 +84,33 @@ Algumas dicas de uso:
 - Use um evento por paciente.
 - Se o título tiver o nome de um exame, como "Ecocardiograma", ele aparece no app como exame.
 - O local e a descrição do evento aparecem para o paciente.
+
+## Área do médico
+
+Quando o médico entra no app, ele vê a **Área do médico** no lugar das telas do paciente. Lá tem:
+
+- **Lista de pacientes:** os casos urgentes aparecem primeiro. Os alertas são automáticos:
+  - pressão de 180/110 ou mais nos últimos 3 dias;
+  - média de 7 dias acima de 140/90;
+  - dor no peito ou desmaio anotados no diário;
+  - ganho de peso de 2 kg em 3 dias;
+  - adesão aos remédios abaixo de 80%;
+  - mais de 7 dias sem medir.
+- **Ficha do paciente:**
+  - contato, com botões de ligar e WhatsApp, e endereço;
+  - gráfico e últimas medições;
+  - remédios, com a adesão de cada um;
+  - diário de 30 dias;
+  - próximas consultas.
+
+O acesso é **somente leitura**. Ele só mostra os pacientes que tocaram em "Permitir" no cartão da tela inicial. O paciente pode desligar o compartilhamento quando quiser, em Privacidade e dados, e o banco de dados garante essas regras.
+
+**Para ativar o acesso do médico**, faça uma vez só:
+1. O médico cria a conta normalmente no app, em "Primeiro acesso".
+2. No Supabase, abra o SQL Editor e rode o comando abaixo, trocando pelo e-mail dele:
+   ```sql
+   update public.profiles set role = 'doctor' where email = 'EMAIL_DO_MEDICO';
+   ```
+3. Ele sai do app e entra de novo.
+
+Nenhum usuário consegue se dar o perfil de médico sozinho. Só quem tem acesso ao painel do Supabase consegue fazer isso.

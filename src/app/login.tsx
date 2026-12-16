@@ -57,7 +57,7 @@ export default function Login() {
       if (mode === 'entrar') {
         const { error } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
         if (error) throw error;
-        router.replace('/inicio');
+        router.replace('/');
       } else {
         const { data, error } = await supabase.auth.signUp({
           email: email.trim(),
@@ -65,7 +65,7 @@ export default function Login() {
           options: { data: { full_name: name.trim() } },
         });
         if (error) throw error;
-        if (data.session) router.replace('/inicio');
+        if (data.session) router.replace('/');
         else {
           setMode('entrar');
           setMessage({

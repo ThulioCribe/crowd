@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Animated, Easing, Text, View } from 'react-native';
 import Svg, { Path, Polyline } from 'react-native-svg';
 import { useAuth } from '../lib/auth';
+import { useProfileAccess } from '../lib/role';
 
 const HERO = '#9E1B2D';
 const MIN_SPLASH_MS = 1400;
@@ -10,6 +11,7 @@ const MIN_SPLASH_MS = 1400;
 // In-app opening screen: shown while the session loads, with a short heartbeat.
 export default function Index() {
   const { session, loading } = useAuth();
+  const { role } = useProfileAccess();
   const [minTimePassed, setMinTimePassed] = useState(false);
   const scale = useRef(new Animated.Value(1)).current;
 
@@ -32,7 +34,8 @@ export default function Index() {
   }, [scale]);
 
   if (!loading && minTimePassed) {
-    return <Redirect href={session ? '/inicio' : '/login'} />;
+    if (!session) return <Redirect href="/login" />;
+    if (role) return <Redirect href={role === 'doctor' ? '/medico' : '/inicio'} />;
   }
 
   return (

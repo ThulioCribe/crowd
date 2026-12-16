@@ -15,6 +15,8 @@ export default function RootLayout() {
         <Stack.Screen name="diario" />
         <Stack.Screen name="orientacoes" />
         <Stack.Screen name="privacidade" />
+        <Stack.Screen name="medico" />
+        <Stack.Screen name="paciente/[id]" />
         <Stack.Screen name="(tabs)" />
       </Stack>
     </AuthProvider>

@@ -1,10 +1,11 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { Alert, Pressable, ScrollView, Share, Text, TextInput, View } from 'react-native';
+import { Alert, Pressable, ScrollView, Share, Switch, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Button, colors } from '../components/ui';
 import { useAuth } from '../lib/auth';
 import { clinic } from '../lib/clinic';
+import { setSharing, useProfileAccess } from '../lib/role';
 import { supabase } from '../lib/supabase';
 
 const HERO = '#9E1B2D';
@@ -21,6 +22,7 @@ export default function Privacidade() {
   const insets = useSafeAreaInsets();
   const { session } = useAuth();
   const [exporting, setExporting] = useState(false);
+  const { sharing, refresh } = useProfileAccess();
   const [deleting, setDeleting] = useState(false);
   const [confirmText, setConfirmText] = useState('');
   const [message, setMessage] = useState<{ kind: 'error' | 'info'; text: string } | null>(null);
@@ -86,8 +88,8 @@ export default function Privacidade() {
           <Label text="Como seus dados são tratados" />
           {[
             'Ficam guardados com segurança em servidor no Brasil (São Paulo).',
-            'Só você acessa os seus registros com o seu login.',
-            `São usados apenas para o seu acompanhamento com ${clinic.doctorName}.`,
+            'Só você acessa os seus registros, e o seu médico também, se você permitir abaixo.',
+            `São usados apenas para o seu acompanhamento com ${clinic.doctorName}, que só pode ver, nunca alterar.`,
             'Não vendemos nem compartilhamos seus dados com terceiros.',
             'Você pode baixar uma cópia ou apagar tudo quando quiser (LGPD, Lei 13.709/2018).',
           ].map((t) => (
@@ -96,6 +98,25 @@ export default function Privacidade() {
               <Text style={{ flex: 1, fontSize: 16, lineHeight: 23, color: colors.text }}>{t}</Text>
             </View>
           ))}
+        </View>
+
+        <View style={card}>
+          <Label text="Compartilhar com o médico" />
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+            <Text style={{ flex: 1, fontSize: 16, lineHeight: 23, color: colors.text }}>
+              Permitir que o {clinic.doctorName} veja minhas medições, remédios, diário e consultas.
+            </Text>
+            <Switch
+              value={!!sharing}
+              onValueChange={async (v) => {
+                if (!session) return;
+                await setSharing(session.user.id, v);
+                refresh();
+              }}
+              trackColor={{ true: colors.primary, false: '#D9D2D0' }}
+            />
+          </View>
+          <Text style={{ fontSize: 14, color: colors.muted }}>{sharing ? 'Compartilhamento ligado.' : 'Compartilhamento desligado: o médico não vê seus dados.'}</Text>
         </View>
 
         <View style={card}>
