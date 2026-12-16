@@ -1,6 +1,6 @@
 import { Redirect } from 'expo-router';
 import { Tabs } from 'expo-router/js-tabs';
-import { HomeIcon, PillIcon, PulseIcon } from '../../components/icons';
+import { CalendarIcon, HomeIcon, PillIcon, PulseIcon } from '../../components/icons';
 import { colors } from '../../components/ui';
 import { useAuth } from '../../lib/auth';
 
@@ -13,7 +13,7 @@ export default function TabsLayout() {
       screenOptions={{
         tabBarActiveTintColor: colors.primary,
         tabBarInactiveTintColor: colors.muted,
-        tabBarLabelStyle: { fontSize: 14, fontWeight: '600' },
+        tabBarLabelStyle: { fontSize: 13, fontWeight: '600' },
         tabBarStyle: { minHeight: 64, paddingTop: 6, borderTopColor: colors.border },
         headerTitleStyle: { fontSize: 20, fontWeight: '700', color: colors.text },
         headerStyle: { backgroundColor: colors.bg },
@@ -32,6 +32,10 @@ export default function TabsLayout() {
       <Tabs.Screen
         name="remedios"
         options={{ title: 'Remédios', headerShown: false, tabBarIcon: ({ color }) => <PillIcon color={String(color)} /> }}
+      />
+      <Tabs.Screen
+        name="agenda"
+        options={{ title: 'Consultas', headerShown: false, tabBarIcon: ({ color }) => <CalendarIcon color={String(color)} /> }}
       />
     </Tabs>
   );

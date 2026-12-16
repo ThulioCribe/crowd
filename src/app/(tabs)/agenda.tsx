@@ -1,11 +1,11 @@
-import { router, useFocusEffect } from 'expo-router';
+import { useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useState, type ComponentProps } from 'react';
 import { Alert, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Button, colors } from '../components/ui';
-import { useAuth } from '../lib/auth';
-import { syncAppointmentReminders } from '../lib/reminders';
-import { supabase, type Appointment } from '../lib/supabase';
+import { Button, colors } from '../../components/ui';
+import { useAuth } from '../../lib/auth';
+import { syncAppointmentReminders } from '../../lib/reminders';
+import { supabase, type Appointment } from '../../lib/supabase';
 
 const HERO = '#9E1B2D';
 const GREEN = '#2E7D4F';
@@ -113,12 +113,9 @@ export default function Agenda() {
 
   return (
     <>
-      <ScrollView style={{ flex: 1, backgroundColor: colors.bg }} contentContainerStyle={{ paddingBottom: insets.bottom + 40 }}>
-        <View style={{ backgroundColor: HERO, paddingTop: insets.top + 12, paddingHorizontal: 24, paddingBottom: 88 }}>
-          <Pressable onPress={() => router.back()} hitSlop={12} style={{ alignSelf: 'flex-start', paddingVertical: 8 }}>
-            <Text style={{ fontSize: 17, fontWeight: '700', color: '#fff' }}>‹ Voltar</Text>
-          </Pressable>
-          <Text style={{ marginTop: 6, fontSize: 30, fontWeight: '800', color: '#fff', letterSpacing: -0.5 }}>Consultas e exames</Text>
+      <ScrollView style={{ flex: 1, backgroundColor: colors.bg }} contentContainerStyle={{ paddingBottom: 40 }}>
+        <View style={{ backgroundColor: HERO, paddingTop: insets.top + 20, paddingHorizontal: 24, paddingBottom: 88 }}>
+          <Text style={{ fontSize: 30, fontWeight: '800', color: '#fff', letterSpacing: -0.5 }}>Consultas e exames</Text>
           <Text style={{ marginTop: 4, fontSize: 16, color: 'rgba(255,255,255,0.85)' }}>
             Anote suas datas. O app avisa um dia antes e 2 horas antes.
           </Text>
