@@ -52,7 +52,7 @@ export function AppMenu({
     .join('')
     .toUpperCase();
 
-  function go(path: '/perfil' | '/recuperar-senha' | '/pressao' | '/remedios') {
+  function go(path: '/perfil' | '/agenda' | '/recuperar-senha' | '/pressao' | '/remedios') {
     onClose();
     router.push(path);
   }
@@ -95,6 +95,7 @@ export function AppMenu({
         </View>
 
         <Item icon={<PersonIcon />} label="Meus dados" hint="Telefone e endereço" onPress={() => go('/perfil')} />
+        <Item icon={<CalendarIcon />} label="Consultas e exames" hint="Datas e lembretes" onPress={() => go('/agenda')} />
         <Item icon={<ChartIcon />} label="Minha pressão" onPress={() => go('/pressao')} />
         <Item icon={<PillGlyph />} label="Meus remédios" onPress={() => go('/remedios')} />
         <Item icon={<KeyIcon />} label="Alterar senha" onPress={() => go('/recuperar-senha')} />
@@ -169,6 +170,14 @@ function PersonIcon() {
     <Svg width={22} height={22} viewBox="0 0 24 24">
       <Path d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8Z" {...stroke} />
       <Path d="M4.5 20a7.5 7.5 0 0 1 15 0" {...stroke} />
+    </Svg>
+  );
+}
+function CalendarIcon() {
+  return (
+    <Svg width={22} height={22} viewBox="0 0 24 24">
+      <Rect x={3.5} y={5} width={17} height={15} rx={2.5} {...stroke} />
+      <Path d="M3.5 10h17M8 3v4M16 3v4" {...stroke} />
     </Svg>
   );
 }

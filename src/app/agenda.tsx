@@ -1,0 +1,448 @@
+import { router, useFocusEffect } from 'expo-router';
+import { useCallback, useEffect, useState, type ComponentProps } from 'react';
+import { Alert, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Button, colors } from '../components/ui';
+import { useAuth } from '../lib/auth';
+import { syncAppointmentReminders } from '../lib/reminders';
+import { supabase, type Appointment } from '../lib/supabase';
+
+const HERO = '#9E1B2D';
+const GREEN = '#2E7D4F';
+
+const QUICK: { title: string; kind: Appointment['kind'] }[] = [
+  { title: 'Consulta com Dr. Thiago', kind: 'consulta' },
+  { title: 'Retorno', kind: 'consulta' },
+  { title: 'Eletrocardiograma', kind: 'exame' },
+  { title: 'Ecocardiograma', kind: 'exame' },
+  { title: 'Teste ergométrico', kind: 'exame' },
+  { title: 'Holter 24h', kind: 'exame' },
+  { title: 'MAPA 24h', kind: 'exame' },
+  { title: 'Exame de sangue', kind: 'exame' },
+  { title: 'Cateterismo', kind: 'exame' },
+  { title: 'Cintilografia', kind: 'exame' },
+];
+
+const pad = (n: number) => String(n).padStart(2, '0');
+const maskDate = (v: string) => {
+  const d = v.replace(/\D/g, '').slice(0, 8);
+  return [d.slice(0, 2), d.slice(2, 4), d.slice(4, 8)].filter(Boolean).join('/');
+};
+const maskTime = (v: string) => {
+  const d = v.replace(/\D/g, '').slice(0, 4);
+  return d.length > 2 ? `${d.slice(0, 2)}:${d.slice(2)}` : d;
+};
+
+function parseDateTime(date: string, time: string): Date | null {
+  const dm = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(date);
+  const tm = /^(\d{2}):(\d{2})$/.exec(time);
+  if (!dm || !tm) return null;
+  const [day, month, year, h, m] = [dm[1], dm[2], dm[3], tm[1], tm[2]].map(Number);
+  if (h > 23 || m > 59) return null;
+  const d = new Date(year, month - 1, day, h, m);
+  if (d.getDate() !== day || d.getMonth() !== month - 1) return null;
+  return d;
+}
+
+function whenLabel(iso: string) {
+  const d = new Date(iso);
+  const start = (x: Date) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
+  const diff = Math.round((start(d) - start(new Date())) / 86400000);
+  const time = d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+  if (diff === 0) return `Hoje, ${time}`;
+  if (diff === 1) return `Amanhã, ${time}`;
+  if (diff > 1 && diff < 7) return `Em ${diff} dias, ${time}`;
+  return `${d.toLocaleDateString('pt-BR', { weekday: 'short', day: '2-digit', month: 'short' })}, ${time}`;
+}
+
+export default function Agenda() {
+  const insets = useSafeAreaInsets();
+  const { session } = useAuth();
+  const [items, setItems] = useState<Appointment[]>([]);
+  const [formOpen, setFormOpen] = useState(false);
+  const [editing, setEditing] = useState<Appointment | null>(null);
+  const [showPast, setShowPast] = useState(false);
+
+  const load = useCallback(async () => {
+    const { data } = await supabase.from('appointments').select('*').order('scheduled_at');
+    const list = data ?? [];
+    setItems(list);
+    await syncAppointmentReminders(list.filter((a) => new Date(a.scheduled_at).getTime() > Date.now()));
+  }, []);
+
+  useFocusEffect(
+    useCallback(() => {
+      load();
+    }, [load]),
+  );
+
+  const now = Date.now();
+  const upcoming = items.filter((a) => !a.done && new Date(a.scheduled_at).getTime() >= now - 2 * 3600e3);
+  const past = items.filter((a) => !upcoming.includes(a)).reverse();
+
+  async function markDone(a: Appointment) {
+    await supabase.from('appointments').update({ done: !a.done }).eq('id', a.id);
+    load();
+  }
+
+  function remove(a: Appointment) {
+    Alert.alert('Excluir', `Excluir "${a.title}"?`, [
+      { text: 'Cancelar', style: 'cancel' },
+      {
+        text: 'Excluir',
+        style: 'destructive',
+        onPress: async () => {
+          await supabase.from('appointments').delete().eq('id', a.id);
+          load();
+        },
+      },
+    ]);
+  }
+
+  async function save(draft: Omit<Appointment, 'id' | 'user_id' | 'done' | 'created_at'>): Promise<string | null> {
+    if (!session) return 'Sessão expirada. Entre de novo.';
+    const { error } = editing
+      ? await supabase.from('appointments').update(draft).eq('id', editing.id)
+      : await supabase.from('appointments').insert({ ...draft, user_id: session.user.id });
+    if (error) return 'Não foi possível salvar. Verifique a internet e tente de novo.';
+    setFormOpen(false);
+    setEditing(null);
+    await load();
+    return null;
+  }
+
+  return (
+    <>
+      <ScrollView style={{ flex: 1, backgroundColor: colors.bg }} contentContainerStyle={{ paddingBottom: insets.bottom + 40 }}>
+        <View style={{ backgroundColor: HERO, paddingTop: insets.top + 12, paddingHorizontal: 24, paddingBottom: 88 }}>
+          <Pressable onPress={() => router.back()} hitSlop={12} style={{ alignSelf: 'flex-start', paddingVertical: 8 }}>
+            <Text style={{ fontSize: 17, fontWeight: '700', color: '#fff' }}>‹ Voltar</Text>
+          </Pressable>
+          <Text style={{ marginTop: 6, fontSize: 30, fontWeight: '800', color: '#fff', letterSpacing: -0.5 }}>Consultas e exames</Text>
+          <Text style={{ marginTop: 4, fontSize: 16, color: 'rgba(255,255,255,0.85)' }}>
+            Anote suas datas. O app avisa um dia antes e 2 horas antes.
+          </Text>
+        </View>
+
+        <View style={{ paddingHorizontal: 20, marginTop: -64, gap: 16 }}>
+          <Pressable
+            onPress={() => {
+              setEditing(null);
+              setFormOpen(true);
+            }}
+            accessibilityRole="button"
+            style={({ pressed }) => [
+              card,
+              { flexDirection: 'row', alignItems: 'center', gap: 14, backgroundColor: pressed ? '#FBE9EB' : '#fff' },
+            ]}
+          >
+            <View style={{ width: 52, height: 52, borderRadius: 26, backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center' }}>
+              <Text style={{ fontSize: 32, fontWeight: '600', color: '#fff', marginTop: -3 }}>+</Text>
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={{ fontSize: 19, fontWeight: '800', color: colors.primary }}>Agendar consulta ou exame</Text>
+              <Text style={{ fontSize: 14, color: colors.muted }}>Escolha o tipo, a data e o horário</Text>
+            </View>
+          </Pressable>
+
+          <Text style={{ fontSize: 22, fontWeight: '800', color: colors.text, marginTop: 4 }}>Próximos</Text>
+          {upcoming.length === 0 ? (
+            <Text style={{ fontSize: 16, lineHeight: 23, color: colors.muted }}>Nenhuma consulta ou exame marcado.</Text>
+          ) : (
+            upcoming.map((a, i) => (
+              <ApptCard
+                key={a.id}
+                a={a}
+                highlight={i === 0}
+                onDone={() => markDone(a)}
+                onEdit={() => {
+                  setEditing(a);
+                  setFormOpen(true);
+                }}
+                onDelete={() => remove(a)}
+              />
+            ))
+          )}
+
+          {past.length > 0 && (
+            <>
+              <Pressable onPress={() => setShowPast((v) => !v)} style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 8 }}>
+                <Text style={{ fontSize: 18, fontWeight: '800', color: colors.muted }}>Anteriores ({past.length})</Text>
+                <Text style={{ fontSize: 16, fontWeight: '700', color: colors.primary }}>{showPast ? 'Esconder' : 'Mostrar'}</Text>
+              </Pressable>
+              {showPast &&
+                past.map((a) => (
+                  <ApptCard
+                    key={a.id}
+                    a={a}
+                    onDone={() => markDone(a)}
+                    onEdit={() => {
+                      setEditing(a);
+                      setFormOpen(true);
+                    }}
+                    onDelete={() => remove(a)}
+                  />
+                ))}
+            </>
+          )}
+        </View>
+      </ScrollView>
+
+      <ApptForm
+        visible={formOpen}
+        initial={editing}
+        onClose={() => {
+          setFormOpen(false);
+          setEditing(null);
+        }}
+        onSave={save}
+      />
+    </>
+  );
+}
+
+function ApptCard({
+  a,
+  highlight,
+  onDone,
+  onEdit,
+  onDelete,
+}: {
+  a: Appointment;
+  highlight?: boolean;
+  onDone: () => void;
+  onEdit: () => void;
+  onDelete: () => void;
+}) {
+  const d = new Date(a.scheduled_at);
+  return (
+    <View style={[card, highlight && { borderWidth: 2, borderColor: colors.primary }, a.done && { opacity: 0.6 }]}>
+      <View style={{ flexDirection: 'row', gap: 14, alignItems: 'center' }}>
+        <View style={{ width: 62, borderRadius: 14, backgroundColor: highlight ? colors.primary : '#F7F3F2', paddingVertical: 8, alignItems: 'center' }}>
+          <Text style={{ fontSize: 13, fontWeight: '800', color: highlight ? '#fff' : colors.muted, textTransform: 'uppercase' }}>
+            {d.toLocaleDateString('pt-BR', { month: 'short' }).replace('.', '')}
+          </Text>
+          <Text style={{ fontSize: 26, fontWeight: '800', color: highlight ? '#fff' : colors.text }}>{d.getDate()}</Text>
+        </View>
+        <View style={{ flex: 1, gap: 2 }}>
+          <Text style={{ fontSize: 12, fontWeight: '800', color: a.kind === 'exame' ? '#1F5FA8' : colors.primary, letterSpacing: 0.5 }}>
+            {a.kind === 'exame' ? 'EXAME' : 'CONSULTA'}
+            {a.done ? ' · REALIZADO' : ''}
+          </Text>
+          <Text style={{ fontSize: 18, fontWeight: '800', color: colors.text }}>{a.title}</Text>
+          <Text style={{ fontSize: 15, color: colors.text }}>{whenLabel(a.scheduled_at)}</Text>
+          {a.location ? <Text style={{ fontSize: 14, color: colors.muted }}>📍 {a.location}</Text> : null}
+        </View>
+      </View>
+      {a.notes ? (
+        <View style={{ backgroundColor: '#F7F3F2', borderRadius: 12, padding: 10 }}>
+          <Text style={{ fontSize: 15, lineHeight: 21, color: colors.text }}>{a.notes}</Text>
+        </View>
+      ) : null}
+      <View style={{ flexDirection: 'row', gap: 8 }}>
+        <Small text={a.done ? 'Desfazer' : '✓ Realizado'} onPress={onDone} color={a.done ? undefined : GREEN} />
+        <Small text="Editar" onPress={onEdit} />
+        <Small text="Excluir" onPress={onDelete} color={colors.danger} />
+      </View>
+    </View>
+  );
+}
+
+function Small({ text, onPress, color }: { text: string; onPress: () => void; color?: string }) {
+  return (
+    <Pressable
+      onPress={onPress}
+      style={({ pressed }) => ({
+        flex: 1,
+        minHeight: 44,
+        borderRadius: 12,
+        borderWidth: 1.5,
+        borderColor: colors.border,
+        alignItems: 'center',
+        justifyContent: 'center',
+        backgroundColor: pressed ? '#F7F3F2' : '#fff',
+      })}
+    >
+      <Text style={{ fontSize: 15, fontWeight: '700', color: color ?? colors.text }}>{text}</Text>
+    </Pressable>
+  );
+}
+
+function ApptForm({
+  visible,
+  initial,
+  onClose,
+  onSave,
+}: {
+  visible: boolean;
+  initial: Appointment | null;
+  onClose: () => void;
+  onSave: (d: Omit<Appointment, 'id' | 'user_id' | 'done' | 'created_at'>) => Promise<string | null>;
+}) {
+  const insets = useSafeAreaInsets();
+  const [kind, setKind] = useState<Appointment['kind']>('consulta');
+  const [title, setTitle] = useState('');
+  const [date, setDate] = useState('');
+  const [time, setTime] = useState('');
+  const [location, setLocation] = useState('');
+  const [notes, setNotes] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!visible) return;
+    const d = initial ? new Date(initial.scheduled_at) : null;
+    setKind(initial?.kind ?? 'consulta');
+    setTitle(initial?.title ?? '');
+    setDate(d ? `${pad(d.getDate())}/${pad(d.getMonth() + 1)}/${d.getFullYear()}` : '');
+    setTime(d ? `${pad(d.getHours())}:${pad(d.getMinutes())}` : '');
+    setLocation(initial?.location ?? '');
+    setNotes(initial?.notes ?? '');
+    setError(null);
+  }, [visible, initial]);
+
+  function quickDay(offset: number) {
+    const d = new Date(Date.now() + offset * 86400000);
+    setDate(`${pad(d.getDate())}/${pad(d.getMonth() + 1)}/${d.getFullYear()}`);
+  }
+
+  async function submit() {
+    setError(null);
+    if (!title.trim()) return setError('Escolha ou escreva o que é.');
+    const when = parseDateTime(date, time);
+    if (!when) return setError('Confira a data (dd/mm/aaaa) e o horário (hh:mm).');
+    if (!initial && when.getTime() < Date.now() - 3600e3) return setError('Essa data já passou.');
+    setBusy(true);
+    const err = await onSave({
+      kind,
+      title: title.trim(),
+      scheduled_at: when.toISOString(),
+      location: location.trim() || null,
+      notes: notes.trim() || null,
+    });
+    setBusy(false);
+    if (err) setError(err);
+  }
+
+  return (
+    <Modal visible={visible} animationType="slide" presentationStyle="pageSheet" onRequestClose={onClose}>
+      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1, backgroundColor: colors.bg }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 20, paddingTop: Platform.OS === 'ios' ? 18 : insets.top + 12, paddingBottom: 12 }}>
+          <Pressable
+            onPress={onClose}
+            hitSlop={10}
+            style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 4, minHeight: 44, paddingHorizontal: 14, borderRadius: 12, backgroundColor: pressed ? '#F3C5C9' : '#FBE9EB' })}
+          >
+            <Text style={{ fontSize: 22, fontWeight: '700', color: colors.primary, marginTop: -2 }}>‹</Text>
+            <Text style={{ fontSize: 17, fontWeight: '700', color: colors.primary }}>Voltar</Text>
+          </Pressable>
+          <Text style={{ fontSize: 18, fontWeight: '800', color: colors.text }}>{initial ? 'Editar' : 'Agendar'}</Text>
+          <View style={{ width: 96 }} />
+        </View>
+
+        <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 20, paddingBottom: insets.bottom + 32, gap: 18 }}>
+          <View style={{ flexDirection: 'row', backgroundColor: '#F1ECEA', borderRadius: 14, padding: 4 }}>
+            {(['consulta', 'exame'] as const).map((k) => (
+              <Pressable
+                key={k}
+                onPress={() => setKind(k)}
+                style={{ flex: 1, minHeight: 46, borderRadius: 11, alignItems: 'center', justifyContent: 'center', backgroundColor: kind === k ? '#fff' : 'transparent' }}
+              >
+                <Text style={{ fontSize: 16, fontWeight: '700', color: kind === k ? colors.text : colors.muted }}>{k === 'consulta' ? 'Consulta' : 'Exame'}</Text>
+              </Pressable>
+            ))}
+          </View>
+
+          <View style={{ gap: 10 }}>
+            <Field label="O que é" value={title} onChangeText={setTitle} placeholder="Ex.: Ecocardiograma" />
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+              {QUICK.filter((q) => q.kind === kind).map((q) => (
+                <Chip key={q.title} text={q.title} on={title === q.title} onPress={() => setTitle(q.title)} />
+              ))}
+            </View>
+          </View>
+
+          <View style={{ gap: 10 }}>
+            <View style={{ flexDirection: 'row', gap: 12 }}>
+              <View style={{ flex: 3 }}>
+                <Field label="Data" value={date} onChangeText={(t) => setDate(maskDate(t))} keyboardType="number-pad" placeholder="dd/mm/aaaa" />
+              </View>
+              <View style={{ flex: 2 }}>
+                <Field label="Horário" value={time} onChangeText={(t) => setTime(maskTime(t))} keyboardType="number-pad" placeholder="hh:mm" />
+              </View>
+            </View>
+            <View style={{ flexDirection: 'row', gap: 8 }}>
+              <Chip text="Amanhã" on={false} onPress={() => quickDay(1)} />
+              <Chip text="Em 1 semana" on={false} onPress={() => quickDay(7)} />
+              <Chip text="Em 1 mês" on={false} onPress={() => quickDay(30)} />
+            </View>
+          </View>
+
+          <Field label="Local (opcional)" value={location} onChangeText={setLocation} placeholder="Ex.: Hospital, clínica, laboratório" />
+          <Field
+            label="Observações (opcional)"
+            value={notes}
+            onChangeText={setNotes}
+            placeholder="Ex.: jejum de 8 horas, levar exames anteriores"
+            multiline
+            style={{ minHeight: 90, textAlignVertical: 'top', paddingTop: 14 }}
+          />
+
+          {error && (
+            <View style={{ borderRadius: 12, padding: 12, backgroundColor: '#FCEBEA', borderLeftWidth: 4, borderLeftColor: colors.danger }}>
+              <Text style={{ fontSize: 15, color: '#7A1B15', fontWeight: '500' }}>{error}</Text>
+            </View>
+          )}
+          <Button title={initial ? 'Salvar alterações' : 'Salvar e ativar lembretes'} onPress={submit} loading={busy} />
+        </ScrollView>
+      </KeyboardAvoidingView>
+    </Modal>
+  );
+}
+
+const card = {
+  backgroundColor: '#fff',
+  borderRadius: 20,
+  padding: 18,
+  gap: 14,
+  shadowColor: '#3B0A12',
+  shadowOpacity: 0.08,
+  shadowRadius: 16,
+  shadowOffset: { width: 0, height: 6 },
+  elevation: 3,
+} as const;
+
+function Field({ label, style, ...props }: ComponentProps<typeof TextInput> & { label: string }) {
+  return (
+    <View style={{ gap: 6 }}>
+      <Text style={{ fontSize: 15, fontWeight: '700', color: colors.text }}>{label}</Text>
+      <TextInput
+        placeholderTextColor="#A9A1A1"
+        style={[
+          { minHeight: 54, borderWidth: 1, borderColor: colors.border, borderRadius: 14, backgroundColor: '#fff', paddingHorizontal: 14, fontSize: 18, color: colors.text },
+          style,
+        ]}
+        {...props}
+      />
+    </View>
+  );
+}
+
+function Chip({ text, on, onPress }: { text: string; on: boolean; onPress: () => void }) {
+  return (
+    <Pressable
+      onPress={onPress}
+      style={{
+        paddingHorizontal: 14,
+        minHeight: 42,
+        justifyContent: 'center',
+        borderRadius: 999,
+        borderWidth: 1.5,
+        borderColor: on ? colors.primary : colors.border,
+        backgroundColor: on ? colors.primary : '#fff',
+      }}
+    >
+      <Text style={{ fontSize: 15, fontWeight: '700', color: on ? '#fff' : colors.text }}>{text}</Text>
+    </Pressable>
+  );
+}

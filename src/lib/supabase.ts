@@ -53,3 +53,15 @@ export type MedicationLog = {
   taken_on: string; // YYYY-MM-DD
   taken_at: string;
 };
+
+export type Appointment = {
+  id: string;
+  user_id: string;
+  kind: 'consulta' | 'exame';
+  title: string;
+  scheduled_at: string;
+  location: string | null;
+  notes: string | null;
+  done: boolean;
+  created_at: string;
+};

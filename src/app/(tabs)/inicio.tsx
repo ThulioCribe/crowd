@@ -8,7 +8,7 @@ import { Button, colors } from '../../components/ui';
 import { useAuth } from '../../lib/auth';
 import { clinic } from '../../lib/clinic';
 import { classifyPressure } from '../../lib/pressure';
-import { supabase, type Medication, type PressureReading } from '../../lib/supabase';
+import { supabase, type Appointment, type Medication, type PressureReading } from '../../lib/supabase';
 
 const HERO = '#9E1B2D';
 const DAY = 24 * 60 * 60 * 1000;
@@ -34,11 +34,20 @@ export default function Inicio() {
   const { session } = useAuth();
   const [readings, setReadings] = useState<PressureReading[]>([]);
   const [meds, setMeds] = useState<Medication[]>([]);
+  const [nextAppt, setNextAppt] = useState<Appointment | null>(null);
   const [refreshing, setRefreshing] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const firstName = String(session?.user.user_metadata?.full_name ?? '').split(' ')[0];
 
   const load = useCallback(async () => {
+    supabase
+      .from('appointments')
+      .select('*')
+      .eq('done', false)
+      .gte('scheduled_at', new Date(Date.now() - 2 * 3600e3).toISOString())
+      .order('scheduled_at')
+      .limit(1)
+      .then(({ data }) => setNextAppt(data?.[0] ?? null));
     const [r, m] = await Promise.all([
       supabase
         .from('pressure_readings')
@@ -203,6 +212,35 @@ export default function Inicio() {
             </View>
           )}
         </View>
+
+        {/* Next appointment */}
+        <Pressable onPress={() => router.push('/agenda')} accessibilityRole="button" style={({ pressed }) => [card, { flexDirection: 'row', alignItems: 'center', gap: 14, backgroundColor: pressed ? '#FBF6F5' : '#fff' }]}>
+          {nextAppt ? (
+            <>
+              <View style={{ width: 58, borderRadius: 14, backgroundColor: colors.primary, paddingVertical: 8, alignItems: 'center' }}>
+                <Text style={{ fontSize: 12, fontWeight: '800', color: '#fff', textTransform: 'uppercase' }}>
+                  {new Date(nextAppt.scheduled_at).toLocaleDateString('pt-BR', { month: 'short' }).replace('.', '')}
+                </Text>
+                <Text style={{ fontSize: 24, fontWeight: '800', color: '#fff' }}>{new Date(nextAppt.scheduled_at).getDate()}</Text>
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={{ fontSize: 12, fontWeight: '800', color: colors.muted, letterSpacing: 0.5 }}>
+                  {nextAppt.kind === 'exame' ? 'PRÓXIMO EXAME' : 'PRÓXIMA CONSULTA'}
+                </Text>
+                <Text style={{ fontSize: 17, fontWeight: '800', color: colors.text }}>{nextAppt.title}</Text>
+                <Text style={{ fontSize: 15, color: colors.muted }}>
+                  {new Date(nextAppt.scheduled_at).toLocaleString('pt-BR', { weekday: 'long', hour: '2-digit', minute: '2-digit' })}
+                </Text>
+              </View>
+            </>
+          ) : (
+            <View style={{ flex: 1 }}>
+              <Text style={{ fontSize: 12, fontWeight: '800', color: colors.muted, letterSpacing: 0.5 }}>CONSULTAS E EXAMES</Text>
+              <Text style={{ fontSize: 17, fontWeight: '700', color: colors.text }}>Anote a próxima consulta e receba um lembrete</Text>
+            </View>
+          )}
+          <Text style={{ fontSize: 26, color: '#C9C1BF' }}>›</Text>
+        </Pressable>
 
         {/* Emergency */}
         <View style={[card, { borderWidth: 1.5, borderColor: '#F3C5C9', shadowOpacity: 0, elevation: 0 }]}>
