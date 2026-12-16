@@ -2,6 +2,7 @@ import { router } from 'expo-router';
 import { useState } from 'react';
 import { Alert, KeyboardAvoidingView, Platform, ScrollView, Text, View } from 'react-native';
 import { Button, Card, Field, colors, styles } from '../components/ui';
+import { doctorLine } from '../lib/clinic';
 import { isSupabaseConfigured, supabase } from '../lib/supabase';
 
 export default function Login() {
@@ -47,7 +48,8 @@ export default function Login() {
       >
         <View style={{ gap: 6 }}>
           <Text style={[styles.title, { fontSize: 34, color: colors.primary }]}>Ritmo</Text>
-          <Text style={styles.muted}>Acompanhamento do seu coração, junto com seu cardiologista.</Text>
+          <Text style={styles.muted}>Acompanhamento do seu coração, junto com seu médico.</Text>
+          <Text style={[styles.muted, { fontWeight: '600' }]}>{doctorLine}</Text>
         </View>
 
         {!isSupabaseConfigured && (

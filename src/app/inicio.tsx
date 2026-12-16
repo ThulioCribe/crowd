@@ -3,6 +3,7 @@ import { useCallback, useState } from 'react';
 import { ScrollView, Text, View } from 'react-native';
 import { Button, Card, colors, styles } from '../components/ui';
 import { useAuth } from '../lib/auth';
+import { doctorLine } from '../lib/clinic';
 import { classifyPressure } from '../lib/pressure';
 import { supabase, type PressureReading } from '../lib/supabase';
 
@@ -37,7 +38,10 @@ export default function Inicio() {
 
   return (
     <ScrollView contentContainerStyle={{ padding: 20, gap: 16 }}>
-      <Text style={styles.title}>Olá{firstName ? `, ${firstName}` : ''}</Text>
+      <View style={{ gap: 2 }}>
+        <Text style={styles.title}>Olá{firstName ? `, ${firstName}` : ''}</Text>
+        <Text style={styles.muted}>Paciente de {doctorLine}</Text>
+      </View>
 
       <Card>
         <Text style={styles.h2}>Última pressão</Text>
