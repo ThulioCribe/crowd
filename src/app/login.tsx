@@ -1,21 +1,55 @@
 import { router } from 'expo-router';
-import { useState } from 'react';
-import { Alert, KeyboardAvoidingView, Platform, ScrollView, Text, View } from 'react-native';
-import { PulseIcon } from '../components/icons';
-import { Button, Card, Field, colors, styles } from '../components/ui';
-import { doctorLine, registryLine } from '../lib/clinic';
+import { useState, type ReactNode } from 'react';
+import {
+  KeyboardAvoidingView,
+  Platform,
+  Pressable,
+  ScrollView,
+  Text,
+  TextInput,
+  View,
+  type TextInputProps,
+} from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import Svg, { Path, Polyline, Rect } from 'react-native-svg';
+import { Button, colors } from '../components/ui';
+import { clinic } from '../lib/clinic';
 import { isSupabaseConfigured, supabase } from '../lib/supabase';
 
+const HERO = '#9E1B2D';
+
+function translateError(message: string) {
+  const m = message.toLowerCase();
+  if (m.includes('invalid login')) return 'E-mail ou senha incorretos.';
+  if (m.includes('email not confirmed')) return 'Confirme seu e-mail antes de entrar. Veja sua caixa de entrada.';
+  if (m.includes('already registered')) return 'Este e-mail já tem cadastro. Use "Entrar".';
+  if (m.includes('rate limit') || m.includes('too many')) return 'Muitas tentativas. Aguarde alguns minutos.';
+  if (m.includes('network') || m.includes('fetch')) return 'Sem conexão com a internet. Tente de novo.';
+  return message;
+}
+
 export default function Login() {
+  const insets = useSafeAreaInsets();
   const [mode, setMode] = useState<'entrar' | 'cadastrar'>('entrar');
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState<{ kind: 'error' | 'info'; text: string } | null>(null);
 
   async function submit() {
-    if (!email.trim() || password.length < 6) {
-      Alert.alert('Confira os dados', 'Informe seu e-mail e uma senha com pelo menos 6 caracteres.');
+    setMessage(null);
+    if (mode === 'cadastrar' && name.trim().length < 3) {
+      setMessage({ kind: 'error', text: 'Informe seu nome completo.' });
+      return;
+    }
+    if (!/^\S+@\S+\.\S+$/.test(email.trim())) {
+      setMessage({ kind: 'error', text: 'Informe um e-mail válido.' });
+      return;
+    }
+    if (password.length < 6) {
+      setMessage({ kind: 'error', text: 'A senha precisa ter pelo menos 6 caracteres.' });
       return;
     }
     setBusy(true);
@@ -32,67 +66,239 @@ export default function Login() {
         });
         if (error) throw error;
         if (data.session) router.replace('/inicio');
-        else Alert.alert('Quase lá', 'Enviamos um e-mail de confirmação. Confirme e depois entre.');
+        else {
+          setMode('entrar');
+          setMessage({
+            kind: 'info',
+            text: `Enviamos um link de confirmação para ${email.trim()}. Confirme e depois entre.`,
+          });
+        }
       }
     } catch (e) {
-      Alert.alert('Não foi possível continuar', e instanceof Error ? e.message : String(e));
+      setMessage({ kind: 'error', text: translateError(e instanceof Error ? e.message : String(e)) });
     } finally {
       setBusy(false);
     }
   }
 
+  function switchMode(next: 'entrar' | 'cadastrar') {
+    setMode(next);
+    setMessage(null);
+  }
+
+  const initials = clinic.doctorName
+    .replace(/^Dra?\.\s*/, '')
+    .split(' ')
+    .filter((w) => w.length > 2)
+    .map((w) => w[0])
+    .filter((_, i, a) => i === 0 || i === a.length - 1)
+    .join('');
+
   return (
-    <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>
-      <ScrollView
-        contentContainerStyle={{ flexGrow: 1, justifyContent: 'center', padding: 24, gap: 20, backgroundColor: colors.bg }}
-        keyboardShouldPersistTaps="handled"
-      >
-        <View style={{ gap: 6 }}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-            <PulseIcon color={colors.primary} size={40} />
-            <Text style={[styles.title, { fontSize: 36, color: colors.primary }]}>Ritmo</Text>
+    <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1, backgroundColor: colors.bg }}>
+      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ flexGrow: 1, paddingBottom: insets.bottom + 24 }}>
+        {/* Hero */}
+        <View style={{ backgroundColor: HERO, paddingTop: insets.top + 36, paddingBottom: 84, paddingHorizontal: 24, overflow: 'hidden' }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+            <LogoMark />
+            <Text style={{ fontSize: 34, fontWeight: '800', color: '#fff', letterSpacing: -0.5 }}>Ritmo</Text>
           </View>
-          <Text style={styles.muted}>Acompanhamento do seu coração, junto com seu cardiologista.</Text>
-          <Text style={[styles.muted, { fontWeight: '600' }]}>{doctorLine}</Text>
-          <Text style={styles.muted}>{registryLine}</Text>
+          <Text style={{ marginTop: 14, fontSize: 19, lineHeight: 26, color: 'rgba(255,255,255,0.92)', fontWeight: '500' }}>
+            Seu acompanhamento cardiológico,{'\n'}entre uma consulta e outra.
+          </Text>
         </View>
 
-        {!isSupabaseConfigured && (
-          <Card style={{ borderColor: colors.danger }}>
-            <Text style={styles.body}>
-              O servidor ainda não foi configurado. Preencha o arquivo .env (veja o README).
-            </Text>
-          </Card>
-        )}
+        <View style={{ paddingHorizontal: 20, marginTop: -60, gap: 16 }}>
+          {/* Doctor */}
+          <View style={[card, { flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 16 }]}>
+            <View style={{ width: 52, height: 52, borderRadius: 26, backgroundColor: '#FBE9EB', alignItems: 'center', justifyContent: 'center' }}>
+              <Text style={{ fontSize: 18, fontWeight: '800', color: colors.primary }}>{initials}</Text>
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={{ fontSize: 13, fontWeight: '700', color: colors.muted, letterSpacing: 0.6 }}>SEU MÉDICO</Text>
+              <Text style={{ fontSize: 18, fontWeight: '700', color: colors.text }}>{clinic.doctorName}</Text>
+              <Text style={{ fontSize: 15, color: colors.primary, fontWeight: '600' }}>{clinic.specialty}</Text>
+              <Text style={{ fontSize: 14, color: colors.muted }}>
+                {clinic.crm} · RQE {clinic.rqe}
+              </Text>
+            </View>
+          </View>
 
-        <Card>
-          {mode === 'cadastrar' && (
-            <Field label="Nome completo" value={name} onChangeText={setName} autoComplete="name" />
-          )}
-          <Field
-            label="E-mail"
-            value={email}
-            onChangeText={setEmail}
-            autoCapitalize="none"
-            autoComplete="email"
-            keyboardType="email-address"
-          />
-          <Field
-            label="Senha"
-            value={password}
-            onChangeText={setPassword}
-            secureTextEntry
-            autoComplete={mode === 'entrar' ? 'current-password' : 'new-password'}
-          />
-          <Button title={mode === 'entrar' ? 'Entrar' : 'Criar conta'} onPress={submit} loading={busy} />
-        </Card>
+          {/* Form */}
+          <View style={[card, { gap: 16 }]}>
+            <View style={{ flexDirection: 'row', backgroundColor: '#F1ECEA', borderRadius: 14, padding: 4 }}>
+              {(['entrar', 'cadastrar'] as const).map((m) => (
+                <Pressable
+                  key={m}
+                  onPress={() => switchMode(m)}
+                  accessibilityRole="tab"
+                  accessibilityState={{ selected: mode === m }}
+                  style={{
+                    flex: 1,
+                    minHeight: 46,
+                    borderRadius: 11,
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    backgroundColor: mode === m ? '#fff' : 'transparent',
+                    shadowColor: '#000',
+                    shadowOpacity: mode === m ? 0.08 : 0,
+                    shadowRadius: 4,
+                    shadowOffset: { width: 0, height: 1 },
+                    elevation: mode === m ? 2 : 0,
+                  }}
+                >
+                  <Text style={{ fontSize: 16, fontWeight: '700', color: mode === m ? colors.text : colors.muted }}>
+                    {m === 'entrar' ? 'Entrar' : 'Primeiro acesso'}
+                  </Text>
+                </Pressable>
+              ))}
+            </View>
 
-        <Button
-          variant="secondary"
-          title={mode === 'entrar' ? 'Primeiro acesso? Criar conta' : 'Já tenho conta'}
-          onPress={() => setMode(mode === 'entrar' ? 'cadastrar' : 'entrar')}
-        />
+            {!isSupabaseConfigured && (
+              <Notice kind="error" text="O servidor ainda não foi configurado. Veja o README." />
+            )}
+
+            {mode === 'cadastrar' && (
+              <Input label="Nome completo" value={name} onChangeText={setName} autoComplete="name" textContentType="name" autoCapitalize="words" placeholder="Como está na sua identidade" />
+            )}
+            <Input
+              label="E-mail"
+              value={email}
+              onChangeText={setEmail}
+              autoCapitalize="none"
+              autoComplete="email"
+              textContentType="emailAddress"
+              keyboardType="email-address"
+              placeholder="voce@email.com"
+            />
+            <Input
+              label="Senha"
+              value={password}
+              onChangeText={setPassword}
+              secureTextEntry={!showPassword}
+              autoComplete={mode === 'entrar' ? 'current-password' : 'new-password'}
+              textContentType={mode === 'entrar' ? 'password' : 'newPassword'}
+              placeholder={mode === 'entrar' ? 'Sua senha' : 'Mínimo de 6 caracteres'}
+              onSubmitEditing={submit}
+              returnKeyType="go"
+              trailing={
+                <Pressable onPress={() => setShowPassword((v) => !v)} hitSlop={10} accessibilityRole="button">
+                  <Text style={{ fontSize: 15, fontWeight: '700', color: colors.primary }}>{showPassword ? 'Ocultar' : 'Mostrar'}</Text>
+                </Pressable>
+              }
+            />
+
+            {message && <Notice kind={message.kind} text={message.text} />}
+
+            <Button title={mode === 'entrar' ? 'Entrar' : 'Criar minha conta'} onPress={submit} loading={busy} />
+
+            {mode === 'cadastrar' && (
+              <Text style={{ fontSize: 14, lineHeight: 20, color: colors.muted }}>
+                Ao criar a conta, você concorda que suas medições sejam guardadas com segurança para o seu
+                acompanhamento médico.
+              </Text>
+            )}
+          </View>
+
+          {/* Trust */}
+          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, marginTop: 4 }}>
+            <LockIcon />
+            <Text style={{ fontSize: 14, color: colors.muted }}>Dados protegidos e de acesso exclusivo seu</Text>
+          </View>
+          <Text style={{ fontSize: 13, lineHeight: 19, color: colors.muted, textAlign: 'center', paddingHorizontal: 8 }}>
+            O Ritmo não substitui a consulta médica. Em emergência, ligue 192 (SAMU).
+          </Text>
+        </View>
       </ScrollView>
     </KeyboardAvoidingView>
+  );
+}
+
+const card = {
+  backgroundColor: '#fff',
+  borderRadius: 20,
+  padding: 20,
+  shadowColor: '#3B0A12',
+  shadowOpacity: 0.08,
+  shadowRadius: 16,
+  shadowOffset: { width: 0, height: 6 },
+  elevation: 3,
+} as const;
+
+function Input({ label, trailing, ...props }: TextInputProps & { label: string; trailing?: ReactNode }) {
+  const [focused, setFocused] = useState(false);
+  return (
+    <View style={{ gap: 6 }}>
+      <Text style={{ fontSize: 15, fontWeight: '700', color: colors.text }}>{label}</Text>
+      <View
+        style={{
+          flexDirection: 'row',
+          alignItems: 'center',
+          borderWidth: focused ? 2 : 1,
+          borderColor: focused ? colors.primary : colors.border,
+          borderRadius: 14,
+          backgroundColor: '#fff',
+          paddingHorizontal: focused ? 13 : 14,
+          minHeight: 56,
+        }}
+      >
+        <TextInput
+          {...props}
+          onFocus={(e) => {
+            setFocused(true);
+            props.onFocus?.(e);
+          }}
+          onBlur={(e) => {
+            setFocused(false);
+            props.onBlur?.(e);
+          }}
+          placeholderTextColor="#A9A1A1"
+          style={{ flex: 1, minWidth: 0, fontSize: 18, color: colors.text, paddingVertical: 12, marginRight: 8 }}
+        />
+        {trailing}
+      </View>
+    </View>
+  );
+}
+
+function Notice({ kind, text }: { kind: 'error' | 'info'; text: string }) {
+  const error = kind === 'error';
+  return (
+    <View
+      accessibilityLiveRegion="polite"
+      style={{
+        borderRadius: 12,
+        padding: 12,
+        backgroundColor: error ? '#FCEBEA' : '#EAF3EC',
+        borderLeftWidth: 4,
+        borderLeftColor: error ? colors.danger : '#2E7D4F',
+      }}
+    >
+      <Text style={{ fontSize: 15, lineHeight: 21, color: error ? '#7A1B15' : '#1E5535', fontWeight: '500' }}>{text}</Text>
+    </View>
+  );
+}
+
+function LogoMark() {
+  return (
+    <View style={{ width: 48, height: 48, borderRadius: 14, backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center' }}>
+      <Svg width={34} height={34} viewBox="0 0 100 100">
+        <Path
+          d="M50 86 C22 66 8 50 8 33 C8 20 18 10 30 10 C39 10 46 15 50 22 C54 15 61 10 70 10 C82 10 92 20 92 33 C92 50 78 66 50 86 Z"
+          fill={colors.primary}
+        />
+        <Polyline points="14,46 34,46 40,36 47,60 55,26 62,52 67,46 86,46" fill="none" stroke="#fff" strokeWidth={6} strokeLinecap="round" strokeLinejoin="round" />
+      </Svg>
+    </View>
+  );
+}
+
+
+function LockIcon() {
+  return (
+    <Svg width={16} height={16} viewBox="0 0 24 24" fill="none" stroke={colors.muted} strokeWidth={2} strokeLinecap="round">
+      <Rect x={4} y={10} width={16} height={11} rx={2.5} />
+      <Path d="M8 10V7a4 4 0 0 1 8 0v3" />
+    </Svg>
   );
 }
