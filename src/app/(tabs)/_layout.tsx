@@ -27,7 +27,7 @@ export default function TabsLayout() {
       />
       <Tabs.Screen
         name="pressao"
-        options={{ title: 'Pressão', headerTitle: 'Minha pressão', tabBarIcon: ({ color }) => <PulseIcon color={String(color)} /> }}
+        options={{ title: 'Pressão', headerShown: false, tabBarIcon: ({ color }) => <PulseIcon color={String(color)} /> }}
       />
       <Tabs.Screen
         name="remedios"
