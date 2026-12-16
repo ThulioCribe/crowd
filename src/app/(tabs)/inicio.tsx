@@ -2,6 +2,7 @@ import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useMemo, useState, type ReactNode } from 'react';
 import { Linking, Pressable, RefreshControl, ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { AppMenu, MenuButton } from '../../components/AppMenu';
 import { PillIcon, PulseIcon } from '../../components/icons';
 import { Button, colors } from '../../components/ui';
 import { useAuth } from '../../lib/auth';
@@ -34,6 +35,7 @@ export default function Inicio() {
   const [readings, setReadings] = useState<PressureReading[]>([]);
   const [meds, setMeds] = useState<Medication[]>([]);
   const [refreshing, setRefreshing] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
   const firstName = String(session?.user.user_metadata?.full_name ?? '').split(' ')[0];
 
   const load = useCallback(async () => {
@@ -64,11 +66,6 @@ export default function Inicio() {
     setRefreshing(true);
     await load();
     setRefreshing(false);
-  }
-
-  async function signOut() {
-    await supabase.auth.signOut();
-    router.replace('/login');
   }
 
   const last = readings[0] ?? null;
@@ -113,9 +110,7 @@ export default function Inicio() {
       <View style={{ backgroundColor: HERO, paddingTop: insets.top + 20, paddingHorizontal: 24, paddingBottom: 96 }}>
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
           <Text style={{ fontSize: 15, color: 'rgba(255,255,255,0.8)', fontWeight: '600' }}>{today.charAt(0).toUpperCase() + today.slice(1)}</Text>
-          <Pressable onPress={signOut} hitSlop={10} accessibilityRole="button">
-            <Text style={{ fontSize: 15, color: '#fff', fontWeight: '700' }}>Sair</Text>
-          </Pressable>
+          <MenuButton onPress={() => setMenuOpen(true)} />
         </View>
         <Text style={{ marginTop: 10, fontSize: 30, fontWeight: '800', color: '#fff', letterSpacing: -0.5 }}>
           {greeting()}
@@ -224,6 +219,12 @@ export default function Inicio() {
           {'\n'}O Ritmo não substitui a consulta médica.
         </Text>
       </View>
+      <AppMenu
+        visible={menuOpen}
+        onClose={() => setMenuOpen(false)}
+        name={String(session?.user.user_metadata?.full_name ?? '')}
+        email={session?.user.email ?? ''}
+      />
     </ScrollView>
   );
 }
