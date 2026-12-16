@@ -1,82 +1,270 @@
 import { router, useFocusEffect } from 'expo-router';
-import { useCallback, useState } from 'react';
-import { ScrollView, Text, View } from 'react-native';
-import { Button, Card, colors, styles } from '../../components/ui';
+import { useCallback, useMemo, useState, type ReactNode } from 'react';
+import { Linking, Pressable, RefreshControl, ScrollView, Text, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { PillIcon, PulseIcon } from '../../components/icons';
+import { Button, colors } from '../../components/ui';
 import { useAuth } from '../../lib/auth';
-import { doctorLine, registryLine } from '../../lib/clinic';
+import { clinic } from '../../lib/clinic';
 import { classifyPressure } from '../../lib/pressure';
-import { supabase, type PressureReading } from '../../lib/supabase';
+import { supabase, type Medication, type PressureReading } from '../../lib/supabase';
+
+const HERO = '#9E1B2D';
+const DAY = 24 * 60 * 60 * 1000;
+
+function relativeTime(iso: string) {
+  const diff = Date.now() - new Date(iso).getTime();
+  const min = Math.round(diff / 60000);
+  if (min < 1) return 'agora mesmo';
+  if (min < 60) return `há ${min} min`;
+  const h = Math.round(min / 60);
+  if (h < 24) return `há ${h} h`;
+  const d = Math.round(h / 24);
+  return d === 1 ? 'ontem' : `há ${d} dias`;
+}
+
+function greeting() {
+  const h = new Date().getHours();
+  return h < 12 ? 'Bom dia' : h < 18 ? 'Boa tarde' : 'Boa noite';
+}
 
 export default function Inicio() {
+  const insets = useSafeAreaInsets();
   const { session } = useAuth();
-  const [last, setLast] = useState<PressureReading | null>(null);
-  const [medCount, setMedCount] = useState(0);
+  const [readings, setReadings] = useState<PressureReading[]>([]);
+  const [meds, setMeds] = useState<Medication[]>([]);
+  const [refreshing, setRefreshing] = useState(false);
   const firstName = String(session?.user.user_metadata?.full_name ?? '').split(' ')[0];
 
-  useFocusEffect(
-    useCallback(() => {
+  const load = useCallback(async () => {
+    const [r, m] = await Promise.all([
       supabase
         .from('pressure_readings')
         .select('*')
-        .order('measured_at', { ascending: false })
-        .limit(1)
-        .then(({ data }) => setLast(data?.[0] ?? null));
-      supabase
-        .from('medications')
-        .select('id', { count: 'exact', head: true })
-        .eq('active', true)
-        .then(({ count }) => setMedCount(count ?? 0));
-    }, []),
+        .gte('measured_at', new Date(Date.now() - 7 * DAY).toISOString())
+        .order('measured_at', { ascending: false }),
+      supabase.from('medications').select('*').eq('active', true),
+    ]);
+    // Keep the latest reading even if it is older than a week.
+    if (r.data && r.data.length > 0) setReadings(r.data);
+    else {
+      const { data } = await supabase.from('pressure_readings').select('*').order('measured_at', { ascending: false }).limit(1);
+      setReadings(data ?? []);
+    }
+    setMeds(m.data ?? []);
+  }, []);
+
+  useFocusEffect(
+    useCallback(() => {
+      load();
+    }, [load]),
   );
+
+  async function refresh() {
+    setRefreshing(true);
+    await load();
+    setRefreshing(false);
+  }
 
   async function signOut() {
     await supabase.auth.signOut();
     router.replace('/login');
   }
 
+  const last = readings[0] ?? null;
   const category = last ? classifyPressure(last.systolic, last.diastolic) : null;
 
+  const week = useMemo(() => {
+    const inWeek = readings.filter((r) => Date.now() - new Date(r.measured_at).getTime() <= 7 * DAY);
+    if (inWeek.length === 0) return null;
+    const avg = (k: 'systolic' | 'diastolic') => Math.round(inWeek.reduce((n, r) => n + r[k], 0) / inWeek.length);
+    const pulses = inWeek.map((r) => r.pulse).filter((p): p is number => p != null);
+    return {
+      count: inWeek.length,
+      sys: avg('systolic'),
+      dia: avg('diastolic'),
+      pulse: pulses.length ? Math.round(pulses.reduce((a, b) => a + b, 0) / pulses.length) : null,
+    };
+  }, [readings]);
+
+  const doses = useMemo(() => {
+    const now = new Date();
+    const nowMin = now.getHours() * 60 + now.getMinutes();
+    const list = meds.flatMap((m) =>
+      m.times.map((t) => {
+        const [h, mi] = t.split(':').map(Number);
+        return { key: `${m.id}-${t}`, time: t, minutes: h * 60 + mi, name: m.name, dose: m.dose };
+      }),
+    );
+    list.sort((a, b) => a.minutes - b.minutes);
+    const nextKey = list.find((d) => d.minutes >= nowMin)?.key;
+    return list.map((d) => ({ ...d, past: d.minutes < nowMin, next: d.key === nextKey }));
+  }, [meds]);
+
+  const today = new Date().toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' });
+
   return (
-    <ScrollView contentContainerStyle={{ padding: 20, gap: 16 }}>
-      <View style={{ gap: 2 }}>
-        <Text style={styles.title}>Olá{firstName ? `, ${firstName}` : ''}</Text>
-        <Text style={styles.muted}>{doctorLine}</Text>
-        <Text style={styles.muted}>{registryLine}</Text>
+    <ScrollView
+      style={{ flex: 1, backgroundColor: colors.bg }}
+      contentContainerStyle={{ paddingBottom: 32 }}
+      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor="#fff" />}
+    >
+      {/* Header */}
+      <View style={{ backgroundColor: HERO, paddingTop: insets.top + 20, paddingHorizontal: 24, paddingBottom: 96 }}>
+        <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+          <Text style={{ fontSize: 15, color: 'rgba(255,255,255,0.8)', fontWeight: '600' }}>{today.charAt(0).toUpperCase() + today.slice(1)}</Text>
+          <Pressable onPress={signOut} hitSlop={10} accessibilityRole="button">
+            <Text style={{ fontSize: 15, color: '#fff', fontWeight: '700' }}>Sair</Text>
+          </Pressable>
+        </View>
+        <Text style={{ marginTop: 10, fontSize: 30, fontWeight: '800', color: '#fff', letterSpacing: -0.5 }}>
+          {greeting()}
+          {firstName ? `, ${firstName}` : ''}
+        </Text>
+        <Text style={{ marginTop: 4, fontSize: 16, color: 'rgba(255,255,255,0.85)' }}>
+          Acompanhamento com {clinic.doctorName}
+        </Text>
       </View>
 
-      <Card>
-        <Text style={styles.h2}>Última pressão</Text>
-        {last && category ? (
-          <View style={{ gap: 4 }}>
-            <Text style={{ fontSize: 36, fontWeight: '700', color: colors.text }}>
-              {last.systolic}/{last.diastolic}
-              <Text style={styles.muted}> mmHg</Text>
-            </Text>
-            <Text style={{ color: category.color, fontWeight: '600', fontSize: 16 }}>{category.label}</Text>
-            <Text style={styles.muted}>{new Date(last.measured_at).toLocaleString('pt-BR')}</Text>
+      <View style={{ paddingHorizontal: 20, marginTop: -72, gap: 16 }}>
+        {/* Last reading */}
+        <View style={card}>
+          <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+            <SectionLabel icon={<PulseIcon color={colors.primary} size={20} />} text="Última pressão" />
+            {last && <Text style={{ fontSize: 14, color: colors.muted }}>{relativeTime(last.measured_at)}</Text>}
           </View>
-        ) : (
-          <Text style={styles.muted}>Nenhuma medição registrada ainda.</Text>
+          {last && category ? (
+            <>
+              <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 8 }}>
+                <Text style={{ fontSize: 52, fontWeight: '800', color: colors.text, letterSpacing: -1, lineHeight: 58 }}>
+                  {last.systolic}/{last.diastolic}
+                </Text>
+                <Text style={{ fontSize: 17, color: colors.muted, marginBottom: 10 }}>mmHg</Text>
+              </View>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+                <StatusChip color={category.color} label={category.label} />
+                {last.pulse ? <Text style={{ fontSize: 15, color: colors.muted }}>♥ {last.pulse} bpm</Text> : null}
+              </View>
+            </>
+          ) : (
+            <Text style={{ fontSize: 17, lineHeight: 24, color: colors.muted }}>
+              Você ainda não registrou nenhuma medição. Meça sentado, depois de 5 minutos de descanso.
+            </Text>
+          )}
+          <Button title={last ? 'Registrar nova medição' : 'Registrar primeira medição'} onPress={() => router.push('/pressao')} />
+        </View>
+
+        {/* Week summary */}
+        {week && (
+          <View style={{ flexDirection: 'row', gap: 12 }}>
+            <Stat value={`${week.sys}/${week.dia}`} label="Média 7 dias" />
+            <Stat value={String(week.count)} label={week.count === 1 ? 'Medição' : 'Medições'} />
+            <Stat value={week.pulse ? String(week.pulse) : '–'} label="Batimentos" />
+          </View>
         )}
-        <Button title="Registrar pressão" onPress={() => router.push('/pressao')} />
-      </Card>
 
-      <Card>
-        <Text style={styles.h2}>Remédios</Text>
-        <Text style={styles.muted}>
-          {medCount === 0
-            ? 'Cadastre seus remédios para receber lembretes no horário certo.'
-            : `${medCount} remédio${medCount > 1 ? 's' : ''} com lembrete ativo.`}
+        {/* Today's medication */}
+        <View style={card}>
+          <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+            <SectionLabel icon={<PillIcon color={colors.primary} size={20} />} text="Remédios de hoje" />
+            <Pressable onPress={() => router.push('/remedios')} hitSlop={8}>
+              <Text style={{ fontSize: 15, fontWeight: '700', color: colors.primary }}>Ver todos</Text>
+            </Pressable>
+          </View>
+          {doses.length === 0 ? (
+            <>
+              <Text style={{ fontSize: 17, lineHeight: 24, color: colors.muted }}>
+                Cadastre seus remédios para receber um aviso na hora de cada dose.
+              </Text>
+              <Button variant="secondary" title="Cadastrar remédio" onPress={() => router.push('/remedios')} />
+            </>
+          ) : (
+            <View>
+              {doses.map((d, i) => (
+                <View
+                  key={d.key}
+                  style={{
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    gap: 14,
+                    paddingVertical: 12,
+                    borderTopWidth: i === 0 ? 0 : 1,
+                    borderTopColor: '#F0EBE9',
+                    opacity: d.past ? 0.5 : 1,
+                  }}
+                >
+                  <Text style={{ width: 58, fontSize: 18, fontWeight: '800', color: d.next ? colors.primary : colors.text }}>{d.time}</Text>
+                  <View style={{ flex: 1 }}>
+                    <Text style={{ fontSize: 17, fontWeight: '700', color: colors.text }}>{d.name}</Text>
+                    {d.dose ? <Text style={{ fontSize: 15, color: colors.muted }}>{d.dose}</Text> : null}
+                  </View>
+                  {d.next && (
+                    <View style={{ backgroundColor: '#FBE9EB', borderRadius: 999, paddingHorizontal: 10, paddingVertical: 4 }}>
+                      <Text style={{ fontSize: 13, fontWeight: '800', color: colors.primary }}>PRÓXIMA</Text>
+                    </View>
+                  )}
+                </View>
+              ))}
+            </View>
+          )}
+        </View>
+
+        {/* Emergency */}
+        <View style={[card, { borderWidth: 1.5, borderColor: '#F3C5C9', shadowOpacity: 0, elevation: 0 }]}>
+          <Text style={{ fontSize: 18, fontWeight: '800', color: colors.text }}>Sinais de alerta</Text>
+          <Text style={{ fontSize: 16, lineHeight: 23, color: colors.muted }}>
+            Dor ou aperto no peito, falta de ar, desmaio ou fraqueza de um lado do corpo: não espere. Ligue
+            para o SAMU.
+          </Text>
+          <Button variant="danger" title="Ligar 192" onPress={() => Linking.openURL('tel:192')} />
+        </View>
+
+        <Text style={{ fontSize: 13, lineHeight: 19, color: colors.muted, textAlign: 'center', paddingHorizontal: 8 }}>
+          {clinic.doctorName} · {clinic.specialty} · {clinic.crm} · RQE {clinic.rqe}
+          {'\n'}O Ritmo não substitui a consulta médica.
         </Text>
-        <Button title="Ver meus remédios" onPress={() => router.push('/remedios')} />
-      </Card>
-
-      <Text style={[styles.muted, { textAlign: 'center' }]}>
-        Este aplicativo não substitui a consulta médica. Em caso de dor no peito, falta de ar ou
-        desmaio, ligue 192 (SAMU).
-      </Text>
-
-      <Button variant="secondary" title="Sair" onPress={signOut} />
+      </View>
     </ScrollView>
+  );
+}
+
+const card = {
+  backgroundColor: '#fff',
+  borderRadius: 20,
+  padding: 20,
+  gap: 14,
+  shadowColor: '#3B0A12',
+  shadowOpacity: 0.08,
+  shadowRadius: 16,
+  shadowOffset: { width: 0, height: 6 },
+  elevation: 3,
+} as const;
+
+function SectionLabel({ icon, text }: { icon: ReactNode; text: string }) {
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+      {icon}
+      <Text style={{ fontSize: 14, fontWeight: '800', color: colors.muted, letterSpacing: 0.6, textTransform: 'uppercase' }}>{text}</Text>
+    </View>
+  );
+}
+
+function StatusChip({ color, label }: { color: string; label: string }) {
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: '#F6F2F1', borderRadius: 999, paddingHorizontal: 12, paddingVertical: 6 }}>
+      <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: color }} />
+      <Text style={{ fontSize: 15, fontWeight: '700', color: colors.text }}>{label}</Text>
+    </View>
+  );
+}
+
+function Stat({ value, label }: { value: string; label: string }) {
+  return (
+    <View style={[card, { flex: 1, padding: 14, gap: 2, alignItems: 'center' }]}>
+      <Text style={{ fontSize: 22, fontWeight: '800', color: colors.text }} numberOfLines={1} adjustsFontSizeToFit>
+        {value}
+      </Text>
+      <Text style={{ fontSize: 13, color: colors.muted, textAlign: 'center' }}>{label}</Text>
+    </View>
   );
 }

@@ -23,7 +23,7 @@ export default function TabsLayout() {
     >
       <Tabs.Screen
         name="inicio"
-        options={{ title: 'Início', headerTitle: 'Ritmo', tabBarIcon: ({ color }) => <HomeIcon color={String(color)} /> }}
+        options={{ title: 'Início', headerShown: false, tabBarIcon: ({ color }) => <HomeIcon color={String(color)} /> }}
       />
       <Tabs.Screen
         name="pressao"
