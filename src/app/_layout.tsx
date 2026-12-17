@@ -1,18 +1,45 @@
-import { Stack } from 'expo-router';
+import { Stack, usePathname, type ErrorBoundaryProps } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
-import { AppState, View } from 'react-native';
+import { AppState, Pressable, Text, View } from 'react-native';
 import { ConnectionBanner } from '../components/feedback';
 import { colors } from '../components/ui';
 import { AuthProvider, useAuth } from '../lib/auth';
 import { useOnline } from '../lib/net';
+import { installGlobalErrorHandler, reportError } from '../lib/errorReporting';
 import { flushQueue, useQueueSync } from '../lib/offlineQueue';
+import { useReminderSync } from '../lib/reminderSync';
+import { useProfileAccess } from '../lib/role';
+
+installGlobalErrorHandler();
+
+/** Shown instead of a screen that crashed; the error is reported to the team. */
+export function ErrorBoundary({ error, retry }: ErrorBoundaryProps) {
+  const path = usePathname();
+  useEffect(() => {
+    reportError(error, { screen: path, fatal: false });
+  }, [error, path]);
+  return (
+    <View style={{ flex: 1, backgroundColor: colors.bg, padding: 24, justifyContent: 'center', gap: 16 }}>
+      <Text style={{ fontSize: 24, fontWeight: '800', color: colors.text }}>Algo deu errado nesta tela</Text>
+      <Text style={{ fontSize: 17, lineHeight: 24, color: colors.muted }}>
+        Seus dados estão guardados. O problema foi enviado para a equipe do app. Tente de novo; se continuar, feche e abra o app.
+      </Text>
+      <Pressable onPress={retry} accessibilityRole="button" style={{ minHeight: 54, borderRadius: 12, backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center' }}>
+        <Text style={{ fontSize: 18, fontWeight: '700', color: '#fff' }}>Tentar de novo</Text>
+      </Pressable>
+      <Text style={{ fontSize: 14, color: colors.muted }}>Em caso de emergência, ligue 192.</Text>
+    </View>
+  );
+}
 
 // Sends writes saved offline as soon as there is a connection again.
 function OfflineSync() {
   const { session } = useAuth();
   const online = useOnline();
   useQueueSync(session?.user.id ?? null, online);
+  const { role } = useProfileAccess();
+  useReminderSync(session?.user.id ?? null, role === 'patient');
   useEffect(() => {
     const sub = AppState.addEventListener('change', (s) => {
       if (s === 'active') flushQueue();

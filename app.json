@@ -18,7 +18,10 @@
         "monochromeImage": "./assets/android-icon-monochrome.png"
       },
       "predictiveBackGestureEnabled": false,
-      "package": "com.thuliocribe.ritmo"
+      "package": "com.thuliocribe.ritmo",
+      "permissions": [
+        "android.permission.POST_NOTIFICATIONS"
+      ]
     },
     "web": {
       "favicon": "./assets/favicon.png"
@@ -40,7 +43,8 @@
           "resizeMode": "contain",
           "backgroundColor": "#F7F5F4"
         }
-      ]
+      ],
+      "@react-native-community/datetimepicker"
     ],
     "scheme": "ritmo"
   }

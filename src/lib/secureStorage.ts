@@ -3,6 +3,7 @@ import * as aesjs from 'aes-js';
 import * as Crypto from 'expo-crypto';
 import * as SecureStore from 'expo-secure-store';
 import { Platform } from 'react-native';
+import { utf8Decode, utf8Encode } from './utf8';
 
 // Health data and the session are stored encrypted on the phone.
 // Values can be larger than SecureStore allows (about 2 KB), so each value is
@@ -12,33 +13,6 @@ import { Platform } from 'react-native';
 const PREFIX = 'enc1:';
 const keyName = (k: string) => `ritmo_k_${k.replace(/[^A-Za-z0-9._-]/g, '_')}`;
 const native = Platform.OS === 'ios' || Platform.OS === 'android';
-
-// UTF-8 that also handles emoji (aes-js's own helper breaks on surrogate pairs).
-function utf8Encode(str: string): Uint8Array {
-  const out: number[] = [];
-  for (const ch of str) {
-    const c = ch.codePointAt(0)!;
-    if (c < 0x80) out.push(c);
-    else if (c < 0x800) out.push(0xc0 | (c >> 6), 0x80 | (c & 63));
-    else if (c < 0x10000) out.push(0xe0 | (c >> 12), 0x80 | ((c >> 6) & 63), 0x80 | (c & 63));
-    else out.push(0xf0 | (c >> 18), 0x80 | ((c >> 12) & 63), 0x80 | ((c >> 6) & 63), 0x80 | (c & 63));
-  }
-  return Uint8Array.from(out);
-}
-
-function utf8Decode(b: Uint8Array): string {
-  let s = '';
-  for (let i = 0; i < b.length; ) {
-    const x = b[i];
-    let c: number;
-    if (x < 0x80) c = b[i++];
-    else if (x < 0xe0) c = ((x & 31) << 6) | (b[i + 1] & 63), (i += 2);
-    else if (x < 0xf0) c = ((x & 15) << 12) | ((b[i + 1] & 63) << 6) | (b[i + 2] & 63), (i += 3);
-    else c = ((x & 7) << 18) | ((b[i + 1] & 63) << 12) | ((b[i + 2] & 63) << 6) | (b[i + 3] & 63), (i += 4);
-    s += String.fromCodePoint(c);
-  }
-  return s;
-}
 
 async function encrypt(key: string, value: string) {
   const raw = Crypto.getRandomBytes(32);

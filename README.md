@@ -133,3 +133,18 @@ update public.profiles set role = 'secretary' where email = 'EMAIL_DA_SECRETARIA
 - **Termos de uso e política de privacidade:** o texto fica em `src/lib/legal.ts`. **Hoje ele é um rascunho, e o advogado precisa revisá-lo e substituí-lo antes do lançamento.** O aceite fica registrado na tabela `consents`, com a versão e a data. Quando o texto mudar, troque `TERMS_VERSION`, e todos os usuários vão aceitar a versão nova ao abrir o app.
 - **Verificação em duas etapas** para o médico e a secretária: no primeiro acesso, eles configuram um aplicativo autenticador, e depois digitam o código a cada login. O próprio banco de dados só libera os dados clínicos, os pedidos e os recados para sessões verificadas dessa forma. Se alguém perder o celular com o autenticador, apague o fator em Supabase > Authentication > Users, no usuário, em MFA factors. No próximo login, ele configura de novo.
 - **Registro de acessos:** cada vez que o consultório abre uma ficha, vê a lista, abre ou envia um documento ou edita o plano, isso fica registrado na tabela `access_logs`. O paciente vê esses acessos em Privacidade e dados.
+
+## Qualidade e publicação
+
+- **Testes automáticos:** rode `npm test`. Eles cobrem a classificação da pressão, os alertas do médico, a adesão aos remédios, a busca de remédios e a codificação usada na criptografia.
+- **Erros no celular:** quando o app trava ou dá erro, isso é registrado na tabela `app_errors`, que você vê em Supabase > Table Editor. O paciente vê uma tela "Algo deu errado", com o botão "Tentar de novo".
+- **Lembretes:** são reprogramados sempre que o app abre ou volta para a tela, no máximo a cada 30 minutos.
+- **Google Agenda:** a função lê a agenda do Google no máximo a cada 5 minutos e reaproveita essa leitura para todos os pacientes.
+- **Build e lojas:** o `eas.json` já está pronto, com os perfis development, preview e production. Antes do primeiro build, uma vez só:
+  ```bash
+  npx eas-cli@latest login
+  npx eas-cli@latest init        # liga o projeto à sua conta Expo
+  npx eas-cli@latest build --profile preview --platform android   # APK para testar
+  npx eas-cli@latest build --profile production --platform all    # versões para as lojas
+  ```
+  O app usa bibliotecas nativas novas, como o cofre seguro e o calendário. Por isso, o teste completo deve ser feito numa build de preview, não no Expo Go.

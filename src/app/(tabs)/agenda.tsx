@@ -1,5 +1,6 @@
 import { useEffect, useState, type ComponentProps } from 'react';
 import { Alert, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import DateTimePicker, { type DateTimePickerEvent } from '@react-native-community/datetimepicker';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { CachedNote, LoadError, SkeletonCard } from '../../components/feedback';
 import { Button, colors } from '../../components/ui';
@@ -306,6 +307,25 @@ function ApptForm({
   const [notes, setNotes] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [picker, setPicker] = useState<'date' | 'time' | null>(null);
+
+  // Current date/time from the fields, for the native picker.
+  function pickerValue() {
+    const d = new Date();
+    const dm = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(date);
+    if (dm) d.setFullYear(Number(dm[3]), Number(dm[2]) - 1, Number(dm[1]));
+    const tm = /^(\d{2}):(\d{2})$/.exec(time);
+    if (tm) d.setHours(Number(tm[1]), Number(tm[2]), 0, 0);
+    else d.setHours(9, 0, 0, 0);
+    return d;
+  }
+
+  function onPick(e: DateTimePickerEvent, value?: Date) {
+    if (Platform.OS === 'android') setPicker(null);
+    if (e.type !== 'set' || !value) return;
+    if (picker === 'date') setDate(`${pad(value.getDate())}/${pad(value.getMonth() + 1)}/${value.getFullYear()}`);
+    else setTime(`${pad(value.getHours())}:${pad(value.getMinutes())}`);
+  }
 
   useEffect(() => {
     if (!visible) return;
@@ -383,12 +403,37 @@ function ApptForm({
           <View style={{ gap: 10 }}>
             <View style={{ flexDirection: 'row', gap: 12 }}>
               <View style={{ flex: 3 }}>
-                <Field label="Data" value={date} onChangeText={(t) => setDate(maskDate(t))} keyboardType="number-pad" placeholder="dd/mm/aaaa" />
+                {Platform.OS === 'web' ? (
+                  <Field label="Data" value={date} onChangeText={(t) => setDate(maskDate(t))} keyboardType="number-pad" placeholder="dd/mm/aaaa" />
+                ) : (
+                  <PickerField label="Data" value={date} placeholder="Escolher data" onPress={() => setPicker(picker === 'date' ? null : 'date')} />
+                )}
               </View>
               <View style={{ flex: 2 }}>
-                <Field label="Horário" value={time} onChangeText={(t) => setTime(maskTime(t))} keyboardType="number-pad" placeholder="hh:mm" />
+                {Platform.OS === 'web' ? (
+                  <Field label="Horário" value={time} onChangeText={(t) => setTime(maskTime(t))} keyboardType="number-pad" placeholder="hh:mm" />
+                ) : (
+                  <PickerField label="Horário" value={time} placeholder="Escolher" onPress={() => setPicker(picker === 'time' ? null : 'time')} />
+                )}
               </View>
             </View>
+            {picker && Platform.OS !== 'web' && (
+              <DateTimePicker
+                value={pickerValue()}
+                mode={picker}
+                display={Platform.OS === 'ios' ? (picker === 'date' ? 'inline' : 'spinner') : 'default'}
+                is24Hour
+                locale="pt-BR"
+                minimumDate={picker === 'date' && !initial ? new Date(new Date().setHours(0, 0, 0, 0)) : undefined}
+                minuteInterval={5}
+                onChange={onPick}
+              />
+            )}
+            {picker && Platform.OS === 'ios' && (
+              <Pressable onPress={() => setPicker(null)} style={{ alignSelf: 'flex-end', paddingVertical: 6, paddingHorizontal: 4 }}>
+                <Text style={{ fontSize: 16, fontWeight: '700', color: colors.primary }}>OK</Text>
+              </Pressable>
+            )}
             <View style={{ flexDirection: 'row', gap: 8 }}>
               <Chip text="Amanhã" on={false} onPress={() => quickDay(1)} />
               <Chip text="Em 1 semana" on={false} onPress={() => quickDay(7)} />
@@ -462,5 +507,21 @@ function Chip({ text, on, onPress }: { text: string; on: boolean; onPress: () =>
     >
       <Text style={{ fontSize: 15, fontWeight: '700', color: on ? '#fff' : colors.text }}>{text}</Text>
     </Pressable>
+  );
+}
+
+function PickerField({ label, value, placeholder, onPress }: { label: string; value: string; placeholder: string; onPress: () => void }) {
+  return (
+    <View style={{ gap: 6 }}>
+      <Text style={{ fontSize: 15, fontWeight: '700', color: colors.text }}>{label}</Text>
+      <Pressable
+        onPress={onPress}
+        accessibilityRole="button"
+        accessibilityLabel={`${label}: ${value || 'não escolhido'}`}
+        style={({ pressed }) => ({ minHeight: 54, borderWidth: 1, borderColor: colors.border, borderRadius: 14, backgroundColor: pressed ? '#F7F3F2' : '#fff', paddingHorizontal: 14, justifyContent: 'center' })}
+      >
+        <Text style={{ fontSize: 18, color: value ? colors.text : '#A9A1A1', fontWeight: value ? '700' : '400' }}>{value || placeholder}</Text>
+      </Pressable>
+    </View>
   );
 }

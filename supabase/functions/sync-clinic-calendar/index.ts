@@ -5,6 +5,7 @@
 // opens the Consultas tab, the app calls this function, which reads the
 // calendar with a Google service account and copies the events where that
 // patient is a guest into public.appointments (source = 'clinic').
+// The calendar itself is read from Google at most every 5 minutes (calendar_cache).
 //
 // Secrets (Supabase > Edge Functions > Secrets):
 //   GOOGLE_SERVICE_ACCOUNT_JSON  the service account key file (JSON), whole
@@ -70,6 +71,50 @@ type GEvent = {
 const stripHtml = (s?: string) =>
   s ? s.replace(/<br\s*\/?>/gi, '\n').replace(/<[^>]+>/g, '').replace(/&nbsp;/g, ' ').trim().slice(0, 1000) || null : null;
 
+const CACHE_MS = 5 * 60 * 1000;
+
+// Reads the clinic calendar from Google, or reuses the copy read in the last
+// few minutes (only the fields the app needs, attendees as lowercase e-mails).
+// deno-lint-ignore no-explicit-any
+async function clinicEvents(admin: any, timeMin: string): Promise<GEvent[]> {
+  const { data: cached } = await admin.from('calendar_cache').select('fetched_at, events').eq('id', 1).maybeSingle();
+  if (cached && Date.now() - new Date(cached.fetched_at).getTime() < CACHE_MS) return cached.events as GEvent[];
+
+  const token = await googleAccessToken(JSON.parse(SA_JSON!));
+  const timeMax = new Date(Date.now() + 365 * 86400000).toISOString();
+  const events: GEvent[] = [];
+  let pageToken: string | undefined;
+  do {
+    const url = new URL(`https://www.googleapis.com/calendar/v3/calendars/${encodeURIComponent(CALENDAR_ID!)}/events`);
+    url.search = new URLSearchParams({
+      timeMin,
+      timeMax,
+      singleEvents: 'true',
+      showDeleted: 'true',
+      maxResults: '2500',
+      ...(pageToken ? { pageToken } : {}),
+    }).toString();
+    const res = await fetch(url, { headers: { Authorization: `Bearer ${token}` } });
+    if (!res.ok) throw new Error(`google calendar ${res.status}`);
+    const body = await res.json();
+    for (const e of (body.items ?? []) as GEvent[]) {
+      events.push({
+        id: e.id,
+        status: e.status,
+        summary: e.summary,
+        description: e.description,
+        location: e.location,
+        start: e.start,
+        attendees: (e.attendees ?? []).map((a) => ({ email: a.email?.toLowerCase() })),
+      });
+    }
+    pageToken = body.nextPageToken;
+  } while (pageToken);
+
+  await admin.from('calendar_cache').upsert({ id: 1, fetched_at: new Date().toISOString(), events });
+  return events;
+}
+
 Deno.serve(async (req) => {
   if (req.method !== 'POST') return json({ error: 'method not allowed' }, 405);
   if (!SA_JSON || !CALENDAR_ID) return json({ configured: false, synced: 0 });
@@ -83,27 +128,8 @@ Deno.serve(async (req) => {
   const email = user.email.toLowerCase();
 
   try {
-    const token = await googleAccessToken(JSON.parse(SA_JSON));
     const timeMin = new Date(Date.now() - 2 * 86400000).toISOString();
-    const timeMax = new Date(Date.now() + 365 * 86400000).toISOString();
-    const events: GEvent[] = [];
-    let pageToken: string | undefined;
-    do {
-      const url = new URL(`https://www.googleapis.com/calendar/v3/calendars/${encodeURIComponent(CALENDAR_ID)}/events`);
-      url.search = new URLSearchParams({
-        timeMin,
-        timeMax,
-        singleEvents: 'true',
-        showDeleted: 'true',
-        maxResults: '2500',
-        ...(pageToken ? { pageToken } : {}),
-      }).toString();
-      const res = await fetch(url, { headers: { Authorization: `Bearer ${token}` } });
-      if (!res.ok) throw new Error(`google calendar ${res.status}`);
-      const body = await res.json();
-      events.push(...(body.items ?? []));
-      pageToken = body.nextPageToken;
-    } while (pageToken);
+    const events = await clinicEvents(admin, timeMin);
 
     const mine = events.filter((e) => e.attendees?.some((a) => a.email?.toLowerCase() === email));
     const active = mine.filter((e) => e.status !== 'cancelled' && (e.start?.dateTime || e.start?.date));
