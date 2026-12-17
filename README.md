@@ -35,9 +35,22 @@ supabase/         esquema do banco com RLS (cada paciente só acessa o que é de
 ## Próximos passos possíveis
 
 - Uma área do médico para acompanhar a pressão dos pacientes, com convite e consentimento do paciente.
-- Um gráfico da pressão por semana e por mês.
 - A marcação "tomei o remédio", para acompanhar a adesão ao tratamento.
 - A publicação nas lojas com EAS (`npx eas-cli build`).
+
+## Relatório da pressão em PDF
+
+Na aba Pressão, em "Histórico", o paciente toca em **Relatório em PDF** e escolhe 30 ou 90 dias. O app monta um PDF A4 e abre o compartilhamento do celular, com WhatsApp, e-mail, Arquivos e Imprimir. O PDF traz:
+
+- o paciente, o médico com CRM e RQE, e a meta do plano de cuidado, se houver;
+- um aviso se houve alguma medição de 180/110 ou mais;
+- as médias do período, da manhã e da noite, os batimentos, a maior e a menor medição, quanto ficou dentro da meta e a classificação de cada medição;
+- o gráfico da evolução, com a linha da meta;
+- os remédios em uso, com as doses tomadas;
+- o peso e os sintomas anotados no diário;
+- a tabela com todas as medições.
+
+O PDF é criado no próprio celular, sem passar por nenhum servidor. Sem internet, ele sai só com as medições. O código fica em `src/lib/report.ts`, que faz as contas e monta a página, e em `src/lib/reportPdf.ts`, que busca os dados e compartilha.
 
 ## LGPD
 

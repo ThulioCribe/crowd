@@ -1,13 +1,13 @@
 import { useCallback, useMemo, useRef, useState, type ComponentProps, type ReactNode, type RefObject } from 'react';
-import { Alert, Pressable, RefreshControl, ScrollView, Share, Text, TextInput, View, type TextInputInstance } from 'react-native';
+import { ActivityIndicator, Alert, Pressable, RefreshControl, ScrollView, Text, TextInput, View, type TextInputInstance } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { CachedNote, LoadError, SkeletonCard } from '../../components/feedback';
 import { PressureChart } from '../../components/PressureChart';
 import { Button, colors, elevated } from '../../components/ui';
 import { useAuth } from '../../lib/auth';
-import { clinic } from '../../lib/clinic';
 import { classifyPressure, isPlausibleReading } from '../../lib/pressure';
 import { newId, useQueue, writeOrQueue } from '../../lib/offlineQueue';
+import { shareReportPdf } from '../../lib/reportPdf';
 import { supabase, type PressureReading } from '../../lib/supabase';
 import { must, useLoad } from '../../lib/useLoad';
 import { buzz } from '../../components/toast';
@@ -59,6 +59,7 @@ export default function Pressao() {
   const [message, setMessage] = useState<{ kind: 'error' | 'info'; text: string } | null>(null);
   const [showTips, setShowTips] = useState(false);
   const [showLegend, setShowLegend] = useState(false);
+  const [reporting, setReporting] = useState(false);
   const diaRef = useRef<TextInputInstance>(null);
   const pulseRef = useRef<TextInputInstance>(null);
 
@@ -158,29 +159,39 @@ export default function Pressao() {
     ]);
   }
 
-  async function shareReport() {
-    const last30 = readings.filter((r) => Date.now() - new Date(r.measured_at).getTime() <= 30 * DAY);
-    if (last30.length === 0) {
-      setMessage({ kind: 'error', text: 'Ainda não há medições nos últimos 30 dias para compartilhar.' });
+  function askReport() {
+    if (readings.length === 0) {
+      setMessage({ kind: 'error', text: 'Ainda não há medições para enviar. Registre a primeira acima.' });
       return;
     }
-    const avg = (k: 'systolic' | 'diastolic') => Math.round(last30.reduce((n, r) => n + r[k], 0) / last30.length);
-    const name = String(session?.user.user_metadata?.full_name ?? 'Paciente');
-    const lines = last30
-      .slice()
-      .reverse()
-      .map((r) => {
-        const when = new Date(r.measured_at).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' });
-        return `${when}  ${r.systolic}/${r.diastolic}${r.pulse ? `  FC ${r.pulse}` : ''}${r.note ? `  (${r.note})` : ''}`;
+    Alert.alert('Relatório para o médico', 'O app cria um PDF com médias, gráfico, remédios e todas as medições. Qual período?', [
+      { text: 'Últimos 30 dias', onPress: () => makeReport(30) },
+      { text: 'Últimos 90 dias', onPress: () => makeReport(90) },
+      { text: 'Cancelar', style: 'cancel' },
+    ]);
+  }
+
+  async function makeReport(days: number) {
+    if (!session || reporting) return;
+    const inPeriod = readings.filter((r) => Date.now() - new Date(r.measured_at).getTime() <= days * DAY);
+    if (inPeriod.length === 0) {
+      setMessage({ kind: 'error', text: `Não há medições nos últimos ${days} dias.` });
+      return;
+    }
+    setReporting(true);
+    try {
+      await shareReportPdf({
+        userId: session.user.id,
+        fallbackName: String(session.user.user_metadata?.full_name ?? 'Paciente'),
+        days,
+        readings,
       });
-    const text =
-      `Relatório de pressão arterial: ${name}\n` +
-      `Para: ${clinic.doctorName}, ${clinic.crm}\n` +
-      `Período: últimos 30 dias, ${last30.length} medições\n` +
-      `Média: ${avg('systolic')}/${avg('diastolic')} mmHg\n\n` +
-      lines.join('\n') +
-      `\n\nEnviado pelo app Ritmo.`;
-    await Share.share({ message: text, title: 'Relatório de pressão' });
+    } catch {
+      buzz('error');
+      setMessage({ kind: 'error', text: 'Não foi possível criar o PDF. Tente de novo.' });
+    } finally {
+      setReporting(false);
+    }
   }
 
   const groups = useMemo(() => {
@@ -352,8 +363,17 @@ export default function Pressao() {
         {/* History */}
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 4 }}>
           <Text style={{ fontSize: 22, fontWeight: '800', color: colors.text }}>Histórico</Text>
-          <Pressable onPress={shareReport} hitSlop={8} accessibilityRole="button">
-            <Text style={{ fontSize: 15, fontWeight: '700', color: colors.primary }}>Enviar ao médico</Text>
+          <Pressable
+            onPress={askReport}
+            disabled={reporting}
+            hitSlop={8}
+            accessibilityRole="button"
+            accessibilityLabel="Enviar relatório em PDF ao médico"
+            accessibilityState={{ busy: reporting }}
+            style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}
+          >
+            {reporting && <ActivityIndicator size="small" color={colors.primary} />}
+            <Text style={{ fontSize: 15, fontWeight: '700', color: colors.primary }}>{reporting ? 'Criando PDF…' : 'Relatório em PDF'}</Text>
           </Pressable>
         </View>
 
