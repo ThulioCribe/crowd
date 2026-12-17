@@ -10,6 +10,8 @@ import { supabase, type HealthLog } from '../lib/supabase';
 import { must, useLoad, usePullRefresh } from '../lib/useLoad';
 import { buzz } from '../components/toast';
 
+const NO_LOGS: never[] = [];
+
 const HERO = '#9E1B2D';
 const DAY = 86400000;
 const SYMPTOMS = [
@@ -51,7 +53,7 @@ export default function Diario() {
         .order('logged_on', { ascending: false }),
     ).map((l) => ({ ...l, weight_kg: l.weight_kg != null ? Number(l.weight_kg) : null })),
   );
-  const logs = remote.data ?? [];
+  const logs = remote.data ?? NO_LOGS;
   const load = remote.reload;
 
   // Prefill today's form once, from what was already saved today.

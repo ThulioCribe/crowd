@@ -153,6 +153,7 @@ update public.profiles set role = 'secretary' where email = 'EMAIL_DA_SECRETARIA
 
 ## Qualidade e publicação
 
+- **Lint:** rode `npm run lint`, que usa a configuração oficial do Expo (`eslint.config.js`). Hoje ele passa sem erros, mas mostra 36 avisos das regras novas do React (`purity`, `refs`, `set-state-in-effect`). São padrões antigos do app, para corrigir tela por tela e testar no celular.
 - **Testes automáticos:** rode `npm test`. Eles cobrem a classificação da pressão, os alertas do médico, a adesão aos remédios, a busca de remédios e a codificação usada na criptografia.
 - **Erros no celular:** quando o app trava ou dá erro, isso é registrado na tabela `app_errors`, que você vê em Supabase > Table Editor. O paciente vê uma tela "Algo deu errado", com o botão "Tentar de novo".
 - **Lembretes:** são reprogramados sempre que o app abre ou volta para a tela, no máximo a cada 30 minutos.

@@ -17,9 +17,16 @@ export function utf8Decode(b: Uint8Array): string {
     const x = b[i];
     let c: number;
     if (x < 0x80) c = b[i++];
-    else if (x < 0xe0) c = ((x & 31) << 6) | (b[i + 1] & 63), (i += 2);
-    else if (x < 0xf0) c = ((x & 15) << 12) | ((b[i + 1] & 63) << 6) | (b[i + 2] & 63), (i += 3);
-    else c = ((x & 7) << 18) | ((b[i + 1] & 63) << 12) | ((b[i + 2] & 63) << 6) | (b[i + 3] & 63), (i += 4);
+    else if (x < 0xe0) {
+      c = ((x & 31) << 6) | (b[i + 1] & 63);
+      i += 2;
+    } else if (x < 0xf0) {
+      c = ((x & 15) << 12) | ((b[i + 1] & 63) << 6) | (b[i + 2] & 63);
+      i += 3;
+    } else {
+      c = ((x & 7) << 18) | ((b[i + 1] & 63) << 12) | ((b[i + 2] & 63) << 6) | (b[i + 3] & 63);
+      i += 4;
+    }
     s += String.fromCodePoint(c);
   }
   return s;

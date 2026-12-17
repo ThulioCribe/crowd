@@ -74,7 +74,7 @@ export default function Verificacao() {
             <Text style={{ fontSize: 18, fontWeight: '800', color: colors.text }}>Configure uma vez</Text>
             <Text style={{ fontSize: 16, lineHeight: 23, color: colors.text }}>
               1. Instale um aplicativo autenticador, como Google Authenticator ou Microsoft Authenticator.{'\n'}
-              2. No aplicativo, adicione uma conta lendo o QR code abaixo com outro aparelho, ou toque em "Abrir no autenticador" se ele estiver neste celular.{'\n'}
+              2. No aplicativo, adicione uma conta lendo o QR code abaixo com outro aparelho, ou toque em “Abrir no autenticador” se ele estiver neste celular.{'\n'}
               3. Digite o código de 6 números que aparecer.
             </Text>
             <View style={{ alignSelf: 'center', backgroundColor: '#fff', padding: 8, borderRadius: 12 }}>

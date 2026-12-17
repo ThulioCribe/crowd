@@ -15,6 +15,8 @@ import { activeNotices } from '../../lib/clinicDocs';
 import { supabase, type Appointment, type CarePlan, type ClinicNotice, type Medication, type PressureReading } from '../../lib/supabase';
 import { must, useLoad } from '../../lib/useLoad';
 
+const NO_MEDS: never[] = [];
+
 const HERO = '#9E1B2D';
 const DAY = 24 * 60 * 60 * 1000;
 
@@ -79,7 +81,7 @@ export default function Inicio() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [remote.data, queue],
   );
-  const meds = remote.data?.meds ?? [];
+  const meds = remote.data?.meds ?? NO_MEDS;
   const nextAppt = remote.data?.nextAppt ?? null;
   const notice = remote.data?.notices?.[0] ?? null;
   const plan = remote.data?.plan ?? null;
