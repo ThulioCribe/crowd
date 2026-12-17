@@ -1,12 +1,14 @@
-import { useFocusEffect } from 'expo-router';
-import { useCallback, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Alert, Pressable, RefreshControl, ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { CachedNote, LoadError, SkeletonCard } from '../../components/feedback';
 import { MedForm, type MedDraft } from '../../components/MedForm';
 import { Button, colors } from '../../components/ui';
 import { useAuth } from '../../lib/auth';
 import { syncReminders } from '../../lib/reminders';
+import { newId, useQueue, writeOrQueue } from '../../lib/offlineQueue';
 import { supabase, type Medication, type MedicationLog } from '../../lib/supabase';
+import { must, useLoad } from '../../lib/useLoad';
 
 const HERO = '#9E1B2D';
 const GREEN = '#2E7D4F';
@@ -22,30 +24,39 @@ const toMinutes = (t: string) => {
 export default function Remedios() {
   const insets = useSafeAreaInsets();
   const { session } = useAuth();
-  const [meds, setMeds] = useState<Medication[]>([]);
-  const [logs, setLogs] = useState<MedicationLog[]>([]);
   const [formOpen, setFormOpen] = useState(false);
   const [editing, setEditing] = useState<Medication | null>(null);
   const [refreshing, setRefreshing] = useState(false);
   const [pending, setPending] = useState<string | null>(null);
 
-  const load = useCallback(async () => {
+  const remote = useLoad<{ meds: Medication[]; logs: MedicationLog[] }>('meds', async () => {
     const since = localDate(new Date(Date.now() - 7 * DAY));
     const [m, l] = await Promise.all([
       supabase.from('medications').select('*').order('created_at'),
       supabase.from('medication_logs').select('*').gte('taken_on', since),
     ]);
-    const list = m.data ?? [];
-    setMeds(list);
-    setLogs(l.data ?? []);
-    await syncReminders(list);
-  }, []);
+    return { meds: must(m), logs: must(l) };
+  });
+  const load = remote.reload;
+  const queue = useQueue();
 
-  useFocusEffect(
-    useCallback(() => {
-      load();
-    }, [load]),
-  );
+  // Apply writes still waiting for internet on top of the server data.
+  const { meds, logs } = useMemo(() => {
+    let meds = remote.data?.meds ?? [];
+    let logs = remote.data?.logs ?? [];
+    for (const q of queue) {
+      if (q.table === 'medication_logs') {
+        if (q.kind === 'insert' && !logs.some((l) => l.id === q.row.id)) logs = [...logs, q.row as unknown as MedicationLog];
+        if (q.kind === 'delete') logs = logs.filter((l) => l.id !== q.rowId);
+      }
+      if (q.table === 'medications' && q.kind === 'update') meds = meds.map((m) => (m.id === q.rowId ? { ...m, ...q.patch } : m));
+    }
+    return { meds, logs };
+  }, [remote.data, queue]);
+
+  useEffect(() => {
+    if (remote.data) syncReminders(remote.data.meds);
+  }, [remote.data]);
 
   const today = localDate(new Date());
   const nowMin = new Date().getHours() * 60 + new Date().getMinutes();
@@ -86,17 +97,24 @@ export default function Remedios() {
     setPending(d.key);
     const step = Number(d.med.pills_per_dose) || 1;
     if (d.log) {
-      await supabase.from('medication_logs').delete().eq('id', d.log.id);
-      if (d.med.stock != null) await supabase.from('medications').update({ stock: Math.round(d.med.stock + step) }).eq('id', d.med.id);
+      await writeOrQueue({ kind: 'delete', table: 'medication_logs', rowId: d.log.id });
+      if (d.med.stock != null)
+        await writeOrQueue({ kind: 'update', table: 'medications', rowId: d.med.id, patch: { stock: Math.round(d.med.stock + step) } });
     } else {
-      const { error } = await supabase.from('medication_logs').insert({
-        user_id: session.user.id,
-        medication_id: d.med.id,
-        scheduled_time: d.time,
-        taken_on: today,
+      const result = await writeOrQueue({
+        kind: 'insert',
+        table: 'medication_logs',
+        row: {
+          id: newId(),
+          user_id: session.user.id,
+          medication_id: d.med.id,
+          scheduled_time: d.time,
+          taken_on: today,
+          taken_at: new Date().toISOString(),
+        },
       });
-      if (!error && d.med.stock != null)
-        await supabase.from('medications').update({ stock: Math.max(0, Math.round(d.med.stock - step)) }).eq('id', d.med.id);
+      if (typeof result !== 'object' && d.med.stock != null)
+        await writeOrQueue({ kind: 'update', table: 'medications', rowId: d.med.id, patch: { stock: Math.max(0, Math.round(d.med.stock - step)) } });
     }
     await load();
     setPending(null);
@@ -163,6 +181,16 @@ export default function Remedios() {
         </View>
 
         <View style={{ paddingHorizontal: 20, marginTop: -64, gap: 16 }}>
+          {remote.cachedAt && <CachedNote at={remote.cachedAt} onRetry={load} />}
+          {remote.status === 'loading' ? (
+            <>
+              <SkeletonCard lines={4} />
+              <SkeletonCard lines={2} />
+            </>
+          ) : remote.status === 'error' ? (
+            <LoadError onRetry={load} offline={remote.offline} />
+          ) : (
+          <>
           {/* Today */}
           <View style={card}>
             <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
@@ -336,6 +364,8 @@ export default function Remedios() {
               </View>
             );
           })}
+          </>
+          )}
 
           <Text style={{ fontSize: 13, lineHeight: 19, color: colors.muted, textAlign: 'center', paddingHorizontal: 8 }}>
             Os lembretes funcionam mesmo com o app fechado. Não interrompa nem mude um remédio sem falar com seu médico.

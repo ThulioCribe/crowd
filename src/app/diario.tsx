@@ -1,11 +1,13 @@
-import { router, useFocusEffect } from 'expo-router';
-import { useCallback, useMemo, useState } from 'react';
+import { router } from 'expo-router';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, Pressable, ScrollView, Text, TextInput, View, type LayoutChangeEvent } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Circle, Line, Polyline, Text as SvgText } from 'react-native-svg';
+import { CachedNote, LoadError, SkeletonCard } from '../components/feedback';
 import { Button, colors } from '../components/ui';
 import { useAuth } from '../lib/auth';
 import { supabase, type HealthLog } from '../lib/supabase';
+import { must, useLoad } from '../lib/useLoad';
 
 const HERO = '#9E1B2D';
 const DAY = 86400000;
@@ -31,7 +33,6 @@ const fromLocal = (s: string) => {
 export default function Diario() {
   const insets = useSafeAreaInsets();
   const { session } = useAuth();
-  const [logs, setLogs] = useState<HealthLog[]>([]);
   const [weight, setWeight] = useState('');
   const [symptoms, setSymptoms] = useState<string[]>([]);
   const [swelling, setSwelling] = useState(false);
@@ -40,28 +41,31 @@ export default function Diario() {
   const [message, setMessage] = useState<{ kind: 'error' | 'info' | 'warn'; text: string } | null>(null);
   const today = localDate(new Date());
 
-  const load = useCallback(async () => {
-    const { data } = await supabase
-      .from('health_logs')
-      .select('*')
-      .gte('logged_on', localDate(new Date(Date.now() - 60 * DAY)))
-      .order('logged_on', { ascending: false });
-    const list = (data ?? []).map((l) => ({ ...l, weight_kg: l.weight_kg != null ? Number(l.weight_kg) : null }));
-    setLogs(list);
-    const t = list.find((l) => l.logged_on === today);
+  const remote = useLoad<HealthLog[]>('health60', async () =>
+    must(
+      await supabase
+        .from('health_logs')
+        .select('*')
+        .gte('logged_on', localDate(new Date(Date.now() - 60 * DAY)))
+        .order('logged_on', { ascending: false }),
+    ).map((l) => ({ ...l, weight_kg: l.weight_kg != null ? Number(l.weight_kg) : null })),
+  );
+  const logs = remote.data ?? [];
+  const load = remote.reload;
+
+  // Prefill today's form once, from what was already saved today.
+  const prefilled = useRef(false);
+  useEffect(() => {
+    if (prefilled.current || !remote.data) return;
+    prefilled.current = true;
+    const t = remote.data.find((l) => l.logged_on === today);
     if (t) {
       setWeight(t.weight_kg != null ? String(t.weight_kg).replace('.', ',') : '');
       setSymptoms(t.symptoms);
       setSwelling(t.swelling);
       setNote(t.note ?? '');
     }
-  }, [today]);
-
-  useFocusEffect(
-    useCallback(() => {
-      load();
-    }, [load]),
-  );
+  }, [remote.data, today]);
 
   const todayLog = logs.find((l) => l.logged_on === today);
 
@@ -91,7 +95,7 @@ export default function Diario() {
     );
     setBusy(false);
     if (error) {
-      setMessage({ kind: 'error', text: 'Não foi possível salvar. Verifique a internet e tente de novo.' });
+      setMessage({ kind: 'error', text: 'Não foi possível salvar. Verifique a internet e tente de novo; o que você marcou continua na tela.' });
       return;
     }
     await load();
@@ -195,6 +199,11 @@ export default function Diario() {
           <Button title={todayLog ? 'Atualizar diário de hoje' : 'Salvar diário de hoje'} onPress={save} loading={busy} />
         </View>
 
+        {remote.cachedAt && <CachedNote at={remote.cachedAt} onRetry={load} />}
+        {remote.status === 'error' && <LoadError onRetry={load} offline={remote.offline} />}
+        {remote.status === 'loading' ? (
+          <SkeletonCard lines={5} />
+        ) : (
         <View style={card}>
           <Label text="Peso nos últimos 30 dias" />
           {weights.length < 2 ? (
@@ -203,6 +212,7 @@ export default function Diario() {
             <WeightChart points={weights} />
           )}
         </View>
+        )}
 
         <Text style={{ fontSize: 22, fontWeight: '800', color: colors.text, marginTop: 4 }}>Dias anteriores</Text>
         {logs.filter((l) => l.logged_on !== today).length === 0 ? (

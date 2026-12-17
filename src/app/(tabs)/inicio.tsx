@@ -1,15 +1,18 @@
-import { router, useFocusEffect } from 'expo-router';
-import { useCallback, useMemo, useState, type ReactNode } from 'react';
+import { router } from 'expo-router';
+import { useMemo, useState, type ReactNode } from 'react';
 import { Linking, Pressable, RefreshControl, ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AppMenu, MenuButton } from '../../components/AppMenu';
+import { CachedNote, LoadError, SkeletonCard } from '../../components/feedback';
 import { PillIcon, PulseIcon } from '../../components/icons';
 import { Button, colors } from '../../components/ui';
 import { useAuth } from '../../lib/auth';
 import { setSharing, useProfileAccess } from '../../lib/role';
 import { clinic } from '../../lib/clinic';
 import { classifyPressure } from '../../lib/pressure';
+import { useQueue } from '../../lib/offlineQueue';
 import { supabase, type Appointment, type Medication, type PressureReading } from '../../lib/supabase';
+import { must, useLoad } from '../../lib/useLoad';
 
 const HERO = '#9E1B2D';
 const DAY = 24 * 60 * 60 * 1000;
@@ -33,25 +36,22 @@ function greeting() {
 export default function Inicio() {
   const insets = useSafeAreaInsets();
   const { session } = useAuth();
-  const [readings, setReadings] = useState<PressureReading[]>([]);
-  const [meds, setMeds] = useState<Medication[]>([]);
-  const [nextAppt, setNextAppt] = useState<Appointment | null>(null);
   const [refreshing, setRefreshing] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const { sharing, refresh: refreshAccess } = useProfileAccess();
   const [sharingBusy, setSharingBusy] = useState(false);
   const firstName = String(session?.user.user_metadata?.full_name ?? '').split(' ')[0];
 
-  const load = useCallback(async () => {
-    supabase
-      .from('appointments')
-      .select('*')
-      .eq('done', false)
-      .gte('scheduled_at', new Date(Date.now() - 2 * 3600e3).toISOString())
-      .order('scheduled_at')
-      .limit(1)
-      .then(({ data }) => setNextAppt(data?.[0] ?? null));
-    const [r, m] = await Promise.all([
+  type Home = { readings: PressureReading[]; meds: Medication[]; nextAppt: Appointment | null };
+  const remote = useLoad<Home>('home', async () => {
+    const [a, r, m] = await Promise.all([
+      supabase
+        .from('appointments')
+        .select('*')
+        .eq('done', false)
+        .gte('scheduled_at', new Date(Date.now() - 2 * 3600e3).toISOString())
+        .order('scheduled_at')
+        .limit(1),
       supabase
         .from('pressure_readings')
         .select('*')
@@ -59,20 +59,23 @@ export default function Inicio() {
         .order('measured_at', { ascending: false }),
       supabase.from('medications').select('*').eq('active', true),
     ]);
+    let readings = must(r);
     // Keep the latest reading even if it is older than a week.
-    if (r.data && r.data.length > 0) setReadings(r.data);
-    else {
-      const { data } = await supabase.from('pressure_readings').select('*').order('measured_at', { ascending: false }).limit(1);
-      setReadings(data ?? []);
-    }
-    setMeds(m.data ?? []);
-  }, []);
-
-  useFocusEffect(
-    useCallback(() => {
-      load();
-    }, [load]),
+    if (readings.length === 0) readings = must(await supabase.from('pressure_readings').select('*').order('measured_at', { ascending: false }).limit(1));
+    return { readings, meds: must(m), nextAppt: must(a)[0] ?? null };
+  });
+  const load = remote.reload;
+  const queue = useQueue();
+  const pendingReadings = queue
+    .filter((q) => q.kind === 'insert' && q.table === 'pressure_readings')
+    .map((q) => (q as unknown as { row: PressureReading }).row);
+  const readings = useMemo(
+    () => [...pendingReadings, ...(remote.data?.readings ?? [])].sort((a, b) => (a.measured_at < b.measured_at ? 1 : -1)),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [remote.data, queue],
   );
+  const meds = remote.data?.meds ?? [];
+  const nextAppt = remote.data?.nextAppt ?? null;
 
   async function refresh() {
     setRefreshing(true);
@@ -135,6 +138,11 @@ export default function Inicio() {
 
       <View style={{ paddingHorizontal: 20, marginTop: -72, gap: 16 }}>
         {/* Last reading */}
+        {remote.status === 'loading' ? (
+          <SkeletonCard lines={2} big />
+        ) : remote.status === 'error' ? (
+          <LoadError onRetry={load} offline={remote.offline} />
+        ) : (
         <View style={card}>
           <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
             <SectionLabel icon={<PulseIcon color={colors.primary} size={20} />} text="Última pressão" />
@@ -160,6 +168,8 @@ export default function Inicio() {
           )}
           <Button title={last ? 'Registrar nova medição' : 'Registrar primeira medição'} onPress={() => router.push('/pressao')} />
         </View>
+        )}
+        {remote.cachedAt && <CachedNote at={remote.cachedAt} onRetry={load} />}
 
         {/* Consent to share with the doctor */}
         {sharing === false && (

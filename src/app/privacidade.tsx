@@ -5,6 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Button, colors } from '../components/ui';
 import { useAuth } from '../lib/auth';
 import { clinic } from '../lib/clinic';
+import { clearUserCache } from '../lib/cache';
 import { setSharing, useProfileAccess } from '../lib/role';
 import { supabase } from '../lib/supabase';
 
@@ -69,6 +70,7 @@ export default function Privacidade() {
       setMessage({ kind: 'error', text: 'Não foi possível apagar agora. Tente de novo ou fale com o consultório.' });
       return;
     }
+    if (session) await clearUserCache(session.user.id, true);
     await supabase.auth.signOut();
     router.replace('/login');
   }

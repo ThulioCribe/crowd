@@ -1,13 +1,15 @@
-import { useFocusEffect } from 'expo-router';
 import { useCallback, useMemo, useRef, useState, type ComponentProps, type ReactNode, type RefObject } from 'react';
 import { Alert, Pressable, RefreshControl, ScrollView, Share, Text, TextInput, View, type TextInputInstance } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { CachedNote, LoadError, SkeletonCard } from '../../components/feedback';
 import { PressureChart } from '../../components/PressureChart';
 import { Button, colors } from '../../components/ui';
 import { useAuth } from '../../lib/auth';
 import { clinic } from '../../lib/clinic';
 import { classifyPressure, isPlausibleReading } from '../../lib/pressure';
+import { newId, useQueue, writeOrQueue } from '../../lib/offlineQueue';
 import { supabase, type PressureReading } from '../../lib/supabase';
+import { must, useLoad } from '../../lib/useLoad';
 
 const HERO = '#9E1B2D';
 const DAY = 24 * 60 * 60 * 1000;
@@ -54,27 +56,33 @@ export default function Pressao() {
   const [busy, setBusy] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [message, setMessage] = useState<{ kind: 'error' | 'info'; text: string } | null>(null);
-  const [readings, setReadings] = useState<PressureReading[]>([]);
   const [showTips, setShowTips] = useState(false);
   const [showLegend, setShowLegend] = useState(false);
   const diaRef = useRef<TextInputInstance>(null);
   const pulseRef = useRef<TextInputInstance>(null);
 
-  const load = useCallback(async () => {
-    const { data } = await supabase
-      .from('pressure_readings')
-      .select('*')
-      .gte('measured_at', new Date(Date.now() - 90 * DAY).toISOString())
-      .order('measured_at', { ascending: false })
-      .limit(500);
-    setReadings(data ?? []);
-  }, []);
-
-  useFocusEffect(
-    useCallback(() => {
-      load();
-    }, [load]),
+  const remote = useLoad<PressureReading[]>('pressure90', async () =>
+    must(
+      await supabase
+        .from('pressure_readings')
+        .select('*')
+        .gte('measured_at', new Date(Date.now() - 90 * DAY).toISOString())
+        .order('measured_at', { ascending: false })
+        .limit(500),
+    ),
   );
+  const load = remote.reload;
+  const queue = useQueue();
+
+  // Server data plus readings saved offline that are still waiting to be sent.
+  const readings = useMemo(() => {
+    const pending = queue
+      .filter((q) => q.kind === 'insert' && q.table === 'pressure_readings')
+      .map((q) => ({ ...((q as unknown as { row: PressureReading }).row), pending: true }));
+    const deleted = new Set(queue.filter((q) => q.kind === 'delete' && q.table === 'pressure_readings').map((q) => (q as { rowId: string }).rowId));
+    const server = (remote.data ?? []).filter((r) => !deleted.has(r.id) && !pending.some((p) => p.id === r.id));
+    return [...pending, ...server].sort((a, b) => (a.measured_at < b.measured_at ? 1 : -1)) as (PressureReading & { pending?: boolean })[];
+  }, [remote.data, queue]);
 
   const s = Number(systolic);
   const d = Number(diastolic);
@@ -90,18 +98,25 @@ export default function Pressao() {
     if (!session) return;
     const parts = [context, symptoms.length ? `Sintomas: ${symptoms.join(', ')}` : null, note.trim() || null].filter(Boolean);
     setBusy(true);
-    const { error } = await supabase.from('pressure_readings').insert({
-      user_id: session.user.id,
-      systolic: s,
-      diastolic: d,
-      pulse: p,
-      note: parts.length ? parts.join(' · ') : null,
+    const result = await writeOrQueue({
+      kind: 'insert',
+      table: 'pressure_readings',
+      row: {
+        id: newId(),
+        user_id: session.user.id,
+        systolic: s,
+        diastolic: d,
+        pulse: p,
+        note: parts.length ? parts.join(' · ') : null,
+        measured_at: new Date().toISOString(),
+      },
     });
     setBusy(false);
-    if (error) {
-      setMessage({ kind: 'error', text: 'Não foi possível salvar. Verifique a internet e tente de novo.' });
+    if (typeof result === 'object') {
+      setMessage({ kind: 'error', text: 'Não foi possível salvar. Tente de novo.' });
       return;
     }
+    const queued = result === 'queued';
     const category = classifyPressure(s, d);
     const worrying = symptoms.some((x) => ['Dor no peito', 'Falta de ar', 'Visão embaçada'].includes(x));
     setSystolic('');
@@ -118,7 +133,12 @@ export default function Pressao() {
           'visão embaçada, tontura forte ou dor de cabeça intensa, ligue 192 (SAMU) ou procure um pronto-socorro.',
       );
     } else {
-      setMessage({ kind: 'info', text: `Medição salva: ${s}/${d}, ${category.label.toLowerCase()}.` });
+      setMessage({
+        kind: 'info',
+        text: queued
+          ? `Medição ${s}/${d} guardada no celular. Ela será enviada sozinha quando a internet voltar.`
+          : `Medição salva: ${s}/${d}, ${category.label.toLowerCase()}.`,
+      });
     }
   }
 
@@ -129,7 +149,7 @@ export default function Pressao() {
         text: 'Excluir',
         style: 'destructive',
         onPress: async () => {
-          await supabase.from('pressure_readings').delete().eq('id', r.id);
+          await writeOrQueue({ kind: 'delete', table: 'pressure_readings', rowId: r.id });
           load();
         },
       },
@@ -291,10 +311,18 @@ export default function Pressao() {
           <Button title="Salvar medição" onPress={save} loading={busy} />
         </View>
 
+        {remote.cachedAt && <CachedNote at={remote.cachedAt} onRetry={load} />}
+
         {/* Chart */}
-        <View style={card}>
-          <PressureChart readings={readings} />
-        </View>
+        {remote.status === 'loading' ? (
+          <SkeletonCard lines={6} />
+        ) : remote.status === 'error' ? (
+          <LoadError onRetry={load} offline={remote.offline} />
+        ) : (
+          <View style={card}>
+            <PressureChart readings={readings} />
+          </View>
+        )}
 
         {/* Legend */}
         <View style={card}>
@@ -327,7 +355,9 @@ export default function Pressao() {
           </Pressable>
         </View>
 
-        {groups.length === 0 ? (
+        {remote.status === 'loading' ? (
+          <SkeletonCard lines={4} />
+        ) : remote.status === 'error' ? null : groups.length === 0 ? (
           <Text style={{ fontSize: 16, color: colors.muted }}>Suas medições aparecem aqui.</Text>
         ) : (
           groups.map(([day, items]) => (
@@ -357,6 +387,7 @@ export default function Pressao() {
                       <Text style={{ marginLeft: 64, fontSize: 14, color: colors.muted }}>
                         {c.label}
                         {r.note ? ` · ${r.note}` : ''}
+                        {(r as { pending?: boolean }).pending ? ' · ⏳ aguardando internet' : ''}
                       </Text>
                     </Pressable>
                   );

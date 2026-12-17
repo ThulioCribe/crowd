@@ -8,6 +8,7 @@ import { buildAlerts, type PatientSummary } from '../lib/doctor';
 import { useAuth } from '../lib/auth';
 import { clinic } from '../lib/clinic';
 import { classifyPressure } from '../lib/pressure';
+import { clearUserCache } from '../lib/cache';
 import { supabase } from '../lib/supabase';
 
 const HERO = '#9E1B2D';
@@ -59,6 +60,8 @@ export default function Medico() {
   const attention = items.filter((i) => i.alerts[0]?.level === 1).length;
 
   async function signOut() {
+    const { data } = await supabase.auth.getUser();
+    if (data.user) await clearUserCache(data.user.id);
     await supabase.auth.signOut();
     router.replace('/login');
   }

@@ -1,11 +1,12 @@
-import { useFocusEffect } from 'expo-router';
-import { useCallback, useEffect, useState, type ComponentProps } from 'react';
+import { useEffect, useState, type ComponentProps } from 'react';
 import { Alert, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { CachedNote, LoadError, SkeletonCard } from '../../components/feedback';
 import { Button, colors } from '../../components/ui';
 import { useAuth } from '../../lib/auth';
 import { syncAppointmentReminders } from '../../lib/reminders';
 import { supabase, type Appointment } from '../../lib/supabase';
+import { must, useLoad } from '../../lib/useLoad';
 
 const HERO = '#9E1B2D';
 const GREEN = '#2E7D4F';
@@ -58,29 +59,23 @@ function whenLabel(iso: string) {
 export default function Agenda() {
   const insets = useSafeAreaInsets();
   const { session } = useAuth();
-  const [items, setItems] = useState<Appointment[]>([]);
   const [formOpen, setFormOpen] = useState(false);
   const [editing, setEditing] = useState<Appointment | null>(null);
   const [showPast, setShowPast] = useState(false);
 
-  const load = useCallback(async (syncClinic = true) => {
-    if (syncClinic) {
-      // Bring in appointments the clinic booked in its Google Calendar (fails silently offline).
-      try {
-        await supabase.functions.invoke('sync-clinic-calendar', { method: 'POST' });
-      } catch {}
-    }
-    const { data } = await supabase.from('appointments').select('*').order('scheduled_at');
-    const list = data ?? [];
-    setItems(list);
-    await syncAppointmentReminders(list.filter((a) => new Date(a.scheduled_at).getTime() > Date.now()));
-  }, []);
+  const remote = useLoad<Appointment[]>('appointments', async () => {
+    // Bring in appointments the clinic booked in its Google Calendar (best effort).
+    try {
+      await supabase.functions.invoke('sync-clinic-calendar', { method: 'POST' });
+    } catch {}
+    return must(await supabase.from('appointments').select('*').order('scheduled_at'));
+  });
+  const items = remote.data ?? [];
+  const load = (_sync?: boolean) => remote.reload();
 
-  useFocusEffect(
-    useCallback(() => {
-      load();
-    }, [load]),
-  );
+  useEffect(() => {
+    if (remote.data) syncAppointmentReminders(remote.data.filter((a) => new Date(a.scheduled_at).getTime() > Date.now()));
+  }, [remote.data]);
 
   const now = Date.now();
   const upcoming = items.filter((a) => !a.done && new Date(a.scheduled_at).getTime() >= now - 2 * 3600e3);
@@ -148,8 +143,16 @@ export default function Agenda() {
             </View>
           </Pressable>
 
+          {remote.cachedAt && <CachedNote at={remote.cachedAt} onRetry={() => load()} />}
           <Text style={{ fontSize: 22, fontWeight: '800', color: colors.text, marginTop: 4 }}>Próximos</Text>
-          {upcoming.length === 0 ? (
+          {remote.status === 'loading' ? (
+            <>
+              <SkeletonCard lines={3} />
+              <SkeletonCard lines={3} />
+            </>
+          ) : remote.status === 'error' ? (
+            <LoadError onRetry={() => load()} offline={remote.offline} />
+          ) : upcoming.length === 0 ? (
             <Text style={{ fontSize: 16, lineHeight: 23, color: colors.muted }}>Nenhuma consulta ou exame marcado.</Text>
           ) : (
             upcoming.map((a, i) => (
