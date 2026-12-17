@@ -78,3 +78,43 @@ export type HealthLog = {
   note: string | null;
   created_at: string;
 };
+
+export type ClinicNotice = {
+  id: string;
+  title: string;
+  body: string;
+  expires_on: string | null;
+  created_at: string;
+};
+
+export type CarePlan = {
+  patient_id: string;
+  target_systolic: number | null;
+  target_diastolic: number | null;
+  target_weight_kg: number | null;
+  measure_freq: string | null;
+  instructions: string | null;
+  updated_at: string;
+};
+
+export type ClinicDocument = {
+  id: string;
+  patient_id: string;
+  kind: 'receita' | 'exame' | 'atestado' | 'outro';
+  title: string;
+  file_path: string;
+  created_at: string;
+};
+
+export type PatientRequest = {
+  id: string;
+  patient_id: string;
+  patient_name: string | null;
+  patient_phone: string | null;
+  kind: 'retorno' | 'receita' | 'exame' | 'outro';
+  message: string | null;
+  status: 'aberto' | 'em_andamento' | 'concluido';
+  reply: string | null;
+  created_at: string;
+  updated_at: string;
+};

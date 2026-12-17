@@ -3,13 +3,13 @@ import { Tabs } from 'expo-router/js-tabs';
 import { CalendarIcon, HomeIcon, PillIcon, PulseIcon } from '../../components/icons';
 import { colors } from '../../components/ui';
 import { useAuth } from '../../lib/auth';
-import { useProfileAccess } from '../../lib/role';
+import { isStaff, useProfileAccess } from '../../lib/role';
 
 export default function TabsLayout() {
   const { session, loading } = useAuth();
   const { role } = useProfileAccess();
   if (!loading && !session) return <Redirect href="/login" />;
-  if (role === 'doctor') return <Redirect href="/medico" />;
+  if (isStaff(role)) return <Redirect href="/medico" />;
 
   return (
     <Tabs

@@ -2,7 +2,8 @@ import { useCallback, useEffect, useState } from 'react';
 import { useAuth } from './auth';
 import { supabase } from './supabase';
 
-export type Role = 'patient' | 'doctor';
+export type Role = 'patient' | 'doctor' | 'secretary';
+export const isStaff = (r: Role | null) => r === 'doctor' || r === 'secretary';
 
 /** Current user's role and whether they share their data with the doctor. */
 export function useProfileAccess() {

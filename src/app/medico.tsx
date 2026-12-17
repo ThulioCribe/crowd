@@ -2,6 +2,8 @@ import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useMemo, useState } from 'react';
 import { Pressable, RefreshControl, ScrollView, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { NoticesPanel } from '../components/clinic/NoticesPanel';
+import { RequestsPanel } from '../components/clinic/RequestsPanel';
 import { colors } from '../components/ui';
 import { localDate } from '../lib/adherence';
 import { buildAlerts, type PatientSummary } from '../lib/doctor';
@@ -9,6 +11,7 @@ import { useAuth } from '../lib/auth';
 import { clinic } from '../lib/clinic';
 import { classifyPressure } from '../lib/pressure';
 import { clearUserCache } from '../lib/cache';
+import { useProfileAccess } from '../lib/role';
 import { supabase } from '../lib/supabase';
 
 const HERO = '#9E1B2D';
@@ -21,6 +24,11 @@ export default function Medico() {
   const [loaded, setLoaded] = useState(false);
   const [query, setQuery] = useState('');
   const [refreshing, setRefreshing] = useState(false);
+  const { role } = useProfileAccess();
+  const isDoctor = role === 'doctor';
+  const [tab, setTab] = useState<'pacientes' | 'pedidos' | 'recados' | null>(null);
+  const [openRequests, setOpenRequests] = useState<number | null>(null);
+  const current = tab ?? (role === 'secretary' ? 'pedidos' : 'pacientes');
 
   const load = useCallback(async () => {
     if (!session) return;
@@ -75,7 +83,7 @@ export default function Medico() {
     >
       <View style={{ backgroundColor: HERO, paddingTop: insets.top + 20, paddingHorizontal: 24, paddingBottom: 84 }}>
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-          <Text style={{ fontSize: 13, fontWeight: '800', color: 'rgba(255,255,255,0.8)', letterSpacing: 0.8 }}>ÁREA DO MÉDICO</Text>
+          <Text style={{ fontSize: 13, fontWeight: '800', color: 'rgba(255,255,255,0.8)', letterSpacing: 0.8 }}>{isDoctor ? 'ÁREA DO MÉDICO' : 'ÁREA DO CONSULTÓRIO'}</Text>
           <Pressable onPress={signOut} hitSlop={10}>
             <Text style={{ fontSize: 15, fontWeight: '700', color: '#fff' }}>Sair</Text>
           </Pressable>
@@ -87,6 +95,31 @@ export default function Medico() {
       </View>
 
       <View style={{ paddingHorizontal: 20, marginTop: -60, gap: 14 }}>
+        <View style={{ flexDirection: 'row', backgroundColor: '#fff', borderRadius: 16, padding: 4, shadowColor: '#3B0A12', shadowOpacity: 0.08, shadowRadius: 12, shadowOffset: { width: 0, height: 4 }, elevation: 3 }}>
+          {(
+            [
+              ...(isDoctor ? [{ key: 'pacientes', label: 'Pacientes' }] : []),
+              { key: 'pedidos', label: openRequests ? `Pedidos (${openRequests})` : 'Pedidos' },
+              { key: 'recados', label: 'Recados' },
+            ] as { key: 'pacientes' | 'pedidos' | 'recados'; label: string }[]
+          ).map((t) => (
+            <Pressable
+              key={t.key}
+              onPress={() => setTab(t.key)}
+              accessibilityRole="tab"
+              accessibilityState={{ selected: current === t.key }}
+              style={{ flex: 1, minHeight: 46, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: current === t.key ? colors.primary : 'transparent' }}
+            >
+              <Text style={{ fontSize: 15, fontWeight: '800', color: current === t.key ? '#fff' : colors.text }}>{t.label}</Text>
+            </Pressable>
+          ))}
+        </View>
+
+        {current === 'pedidos' && <RequestsPanel onCount={setOpenRequests} />}
+        {current === 'recados' && <NoticesPanel />}
+
+        {current === 'pacientes' && isDoctor && (
+        <>
         <View style={{ flexDirection: 'row', gap: 10 }}>
           <Stat value={items.length} label="Pacientes" />
           <Stat value={urgent} label="Urgentes" color={urgent ? '#8E1020' : undefined} />
@@ -177,6 +210,8 @@ export default function Medico() {
         <Text style={{ fontSize: 13, lineHeight: 19, color: colors.muted, textAlign: 'center', paddingHorizontal: 8, marginTop: 4 }}>
           Somente pacientes que autorizaram o compartilhamento aparecem aqui. Os alertas são automáticos e não substituem a avaliação clínica.
         </Text>
+        </>
+        )}
       </View>
     </ScrollView>
   );

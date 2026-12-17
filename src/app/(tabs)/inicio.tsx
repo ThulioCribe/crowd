@@ -11,7 +11,8 @@ import { setSharing, useProfileAccess } from '../../lib/role';
 import { clinic } from '../../lib/clinic';
 import { classifyPressure } from '../../lib/pressure';
 import { useQueue } from '../../lib/offlineQueue';
-import { supabase, type Appointment, type Medication, type PressureReading } from '../../lib/supabase';
+import { activeNotices } from '../../lib/clinicDocs';
+import { supabase, type Appointment, type CarePlan, type ClinicNotice, type Medication, type PressureReading } from '../../lib/supabase';
 import { must, useLoad } from '../../lib/useLoad';
 
 const HERO = '#9E1B2D';
@@ -42,7 +43,7 @@ export default function Inicio() {
   const [sharingBusy, setSharingBusy] = useState(false);
   const firstName = String(session?.user.user_metadata?.full_name ?? '').split(' ')[0];
 
-  type Home = { readings: PressureReading[]; meds: Medication[]; nextAppt: Appointment | null };
+  type Home = { readings: PressureReading[]; meds: Medication[]; nextAppt: Appointment | null; notices?: ClinicNotice[]; plan?: CarePlan | null };
   const remote = useLoad<Home>('home', async () => {
     const [a, r, m] = await Promise.all([
       supabase
@@ -59,10 +60,14 @@ export default function Inicio() {
         .order('measured_at', { ascending: false }),
       supabase.from('medications').select('*').eq('active', true),
     ]);
+    const [n, p] = await Promise.all([
+      supabase.from('clinic_notices').select('*').order('created_at', { ascending: false }).limit(5),
+      supabase.from('care_plans').select('*').eq('patient_id', session!.user.id).maybeSingle(),
+    ]);
     let readings = must(r);
     // Keep the latest reading even if it is older than a week.
     if (readings.length === 0) readings = must(await supabase.from('pressure_readings').select('*').order('measured_at', { ascending: false }).limit(1));
-    return { readings, meds: must(m), nextAppt: must(a)[0] ?? null };
+    return { readings, meds: must(m), nextAppt: must(a)[0] ?? null, notices: activeNotices(n.data ?? []), plan: p.data ?? null };
   });
   const load = remote.reload;
   const queue = useQueue();
@@ -76,6 +81,8 @@ export default function Inicio() {
   );
   const meds = remote.data?.meds ?? [];
   const nextAppt = remote.data?.nextAppt ?? null;
+  const notice = remote.data?.notices?.[0] ?? null;
+  const plan = remote.data?.plan ?? null;
 
   async function refresh() {
     setRefreshing(true);
@@ -137,6 +144,21 @@ export default function Inicio() {
       </View>
 
       <View style={{ paddingHorizontal: 20, marginTop: -72, gap: 16 }}>
+        {/* Latest clinic notice */}
+        {notice && (
+          <Pressable
+            onPress={() => router.push('/consultorio')}
+            accessibilityRole="button"
+            style={({ pressed }) => [card, { borderLeftWidth: 5, borderLeftColor: colors.primary, gap: 4, backgroundColor: pressed ? '#FBF6F5' : '#fff' }]}
+          >
+            <Text style={{ fontSize: 12, fontWeight: '800', color: colors.primary, letterSpacing: 0.6 }}>RECADO DO CONSULTÓRIO</Text>
+            <Text style={{ fontSize: 17, fontWeight: '800', color: colors.text }}>{notice.title}</Text>
+            <Text style={{ fontSize: 15, lineHeight: 21, color: colors.muted }} numberOfLines={2}>
+              {notice.body}
+            </Text>
+          </Pressable>
+        )}
+
         {/* Last reading */}
         {remote.status === 'loading' ? (
           <SkeletonCard lines={2} big />
@@ -160,6 +182,12 @@ export default function Inicio() {
                 <StatusChip color={category.color} label={category.label} />
                 {last.pulse ? <Text style={{ fontSize: 15, color: colors.muted }}>♥ {last.pulse} bpm</Text> : null}
               </View>
+              {plan?.target_systolic && plan?.target_diastolic ? (
+                <Text style={{ fontSize: 15, color: colors.muted }}>
+                  Sua meta: abaixo de {plan.target_systolic}/{plan.target_diastolic}
+                  {last.systolic < plan.target_systolic && last.diastolic < plan.target_diastolic ? ' · ✓ dentro da meta' : ' · acima da meta'}
+                </Text>
+              ) : null}
             </>
           ) : (
             <Text style={{ fontSize: 17, lineHeight: 24, color: colors.muted }}>
@@ -282,6 +310,7 @@ export default function Inicio() {
           <Shortcut title="Diário de saúde" hint="Peso e sintomas" onPress={() => router.push('/diario')} />
           <Shortcut title="Orientações" hint="Cuidados do dia a dia" onPress={() => router.push('/orientacoes')} />
         </View>
+        <Shortcut title="Meu consultório" hint="Plano de cuidado, receitas e pedidos ao consultório" onPress={() => router.push('/consultorio')} />
 
         {/* Emergency */}
         <View style={[card, { borderWidth: 1.5, borderColor: '#F3C5C9', shadowOpacity: 0, elevation: 0 }]}>

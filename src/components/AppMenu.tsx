@@ -53,7 +53,7 @@ export function AppMenu({
     .join('')
     .toUpperCase();
 
-  function go(path: '/perfil' | '/agenda' | '/diario' | '/orientacoes' | '/privacidade' | '/recuperar-senha' | '/pressao' | '/remedios') {
+  function go(path: '/consultorio' | '/perfil' | '/agenda' | '/diario' | '/orientacoes' | '/privacidade' | '/recuperar-senha' | '/pressao' | '/remedios') {
     onClose();
     router.push(path);
   }
@@ -98,6 +98,7 @@ export function AppMenu({
 
         <Item icon={<PersonIcon />} label="Meus dados" hint="Telefone e endereço" onPress={() => go('/perfil')} />
         <Item icon={<CalendarIcon />} label="Consultas e exames" hint="Datas e lembretes" onPress={() => go('/agenda')} />
+        <Item icon={<BookIcon />} label="Meu consultório" hint="Recados, plano, receitas e pedidos" onPress={() => go('/consultorio')} />
         <Item icon={<ScaleIcon />} label="Diário de saúde" hint="Peso e sintomas" onPress={() => go('/diario')} />
         <Item icon={<BookIcon />} label="Orientações" hint="Cuidados com o coração" onPress={() => go('/orientacoes')} />
         <Item icon={<ChartIcon />} label="Minha pressão" onPress={() => go('/pressao')} />

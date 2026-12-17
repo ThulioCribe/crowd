@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Animated, Easing, Text, View } from 'react-native';
 import Svg, { Path, Polyline } from 'react-native-svg';
 import { useAuth } from '../lib/auth';
-import { useProfileAccess } from '../lib/role';
+import { isStaff, useProfileAccess } from '../lib/role';
 
 const HERO = '#9E1B2D';
 const MIN_SPLASH_MS = 1400;
@@ -35,7 +35,7 @@ export default function Index() {
 
   if (!loading && minTimePassed) {
     if (!session) return <Redirect href="/login" />;
-    if (role) return <Redirect href={role === 'doctor' ? '/medico' : '/inicio'} />;
+    if (role) return <Redirect href={isStaff(role) ? '/medico' : '/inicio'} />;
   }
 
   return (

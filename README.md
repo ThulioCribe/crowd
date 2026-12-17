@@ -114,3 +114,15 @@ O acesso é **somente leitura**. Ele só mostra os pacientes que tocaram em "Per
 3. Ele sai do app e entra de novo.
 
 Nenhum usuário consegue se dar o perfil de médico sozinho. Só quem tem acesso ao painel do Supabase consegue fazer isso.
+
+## Recursos exclusivos do consultório
+
+- **Recados:** o médico ou a secretária publicam, na Área do consultório, em "Recados", avisos que aparecem para todos os pacientes, como férias ou mudança de horário. Dá para escolher até quando cada recado fica no ar.
+- **Plano de cuidado:** na ficha do paciente, o médico define a meta de pressão, a meta de peso, com que frequência medir e orientações próprias para aquele paciente. O paciente vê o plano em "Meu consultório", e a tela inicial mostra se a última pressão está dentro da meta.
+- **Receitas e pedidos de exame:** na ficha do paciente, o médico envia o PDF ou a foto da receita, do pedido de exame ou do atestado. O paciente abre o arquivo em "Meu consultório" por um link privado que expira em 5 minutos. O app guarda uma **cópia**: a receita continua sendo emitida e assinada no sistema de prescrição do médico.
+- **Pedidos ao consultório:** o paciente pede retorno, renovação de receita ou pedido de exame. Os pedidos chegam na aba "Pedidos" da Área do consultório, com botões de ligar e de WhatsApp. O consultório responde e marca o pedido como em andamento ou concluído, e o paciente vê o andamento.
+
+**Secretária:** ela vê apenas os pedidos e os recados, nunca os dados clínicos. Para ativar o acesso, ela cria uma conta no app, e depois você roda no SQL Editor do Supabase:
+```sql
+update public.profiles set role = 'secretary' where email = 'EMAIL_DA_SECRETARIA';
+```

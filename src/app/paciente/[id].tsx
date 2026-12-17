@@ -2,6 +2,8 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, Linking, Pressable, ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { CarePlanEditor } from '../../components/clinic/CarePlanEditor';
+import { DocumentsPanel } from '../../components/clinic/DocumentsPanel';
 import { PressureChart } from '../../components/PressureChart';
 import { colors } from '../../components/ui';
 import { adherence, localDate } from '../../lib/adherence';
@@ -141,6 +143,12 @@ export default function Paciente() {
           </View>
         )}
 
+        {/* Care plan */}
+        <View style={card}>
+          <Label text="Plano de cuidado (o paciente vê)" />
+          <CarePlanEditor patientId={profile.id} />
+        </View>
+
         {/* Summary */}
         <View style={{ flexDirection: 'row', gap: 10 }}>
           <Stat value={avg7 ? `${avg7.s}/${avg7.d}` : '–'} label="Média 7 dias" />
@@ -228,6 +236,12 @@ export default function Paciente() {
               );
             })
           )}
+        </View>
+
+        {/* Documents */}
+        <View style={card}>
+          <Label text="Receitas e pedidos de exame" />
+          <DocumentsPanel patientId={profile.id} />
         </View>
 
         {/* Appointments */}
