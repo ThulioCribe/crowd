@@ -38,6 +38,32 @@ supabase/         esquema do banco com RLS (cada paciente só acessa o que é de
 - A marcação "tomei o remédio", para acompanhar a adesão ao tratamento.
 - A publicação nas lojas com EAS (`npx eas-cli build`).
 
+## Avisos do consultório no celular
+
+O paciente recebe uma notificação quando:
+
+- o consultório publica um **recado**, que vai para todos os pacientes;
+- um **pedido** dele muda de situação ou recebe resposta;
+- chega um **documento** novo, como receita, pedido de exame ou atestado;
+- o médico muda o **plano de cuidado**.
+
+Ao tocar na notificação, o app abre em "Meu consultório". Por privacidade, o texto é genérico ("Novo documento do consultório") e nunca mostra nada clínico na tela de bloqueio.
+
+**Como funciona:**
+- No banco, gatilhos escrevem cada aviso na tabela `push_outbox`. O texto é decidido ali, e não pelo app.
+- Depois de cada ação, o app do consultório chama a função `supabase/functions/send-push`, que envia a fila pelo serviço de notificações do Expo.
+- Avisos que não saírem são tentados de novo na próxima chamada. Depois de 1 dia, eles são descartados.
+- O celular do paciente se registra ao entrar no app (tabela `push_tokens`) e se descadastra ao sair da conta.
+
+**Para funcionar, faça uma vez só:**
+1. Ligue o projeto ao EAS com `npx eas-cli@latest init`. Esse comando grava o `projectId` no `app.json`, e sem ele o celular não recebe o endereço de notificação.
+2. Configure as credenciais de envio:
+   - **Android:** a chave do Firebase (FCM V1). Veja https://docs.expo.dev/push-notifications/fcm-credentials/
+   - **iPhone:** a chave APNs, que o `eas build` oferece criar no primeiro build e exige uma conta paga de desenvolvedor da Apple.
+3. Teste numa **build de desenvolvimento ou de preview**. No Android, o Expo Go não recebe notificações enviadas pelo servidor desde o SDK 53. Os lembretes locais, como os de remédio e de consulta, continuam funcionando no Expo Go.
+
+Para ver o que foi enviado, abra Supabase > Table Editor > `push_outbox`. A coluna `result` mostra para quantos celulares cada aviso saiu.
+
 ## Relatório da pressão em PDF
 
 Na aba Pressão, em "Histórico", o paciente toca em **Relatório em PDF** e escolhe 30 ou 90 dias. O app monta um PDF A4 e abre o compartilhamento do celular, com WhatsApp, e-mail, Arquivos e Imprimir. O PDF traz:

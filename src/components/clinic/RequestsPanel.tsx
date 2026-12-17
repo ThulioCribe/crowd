@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Linking, Pressable, Text, TextInput, View } from 'react-native';
 import { REQUEST_KIND_LABEL, REQUEST_STATUS } from '../../lib/clinicDocs';
 import { supabase, type PatientRequest } from '../../lib/supabase';
+import { flushClinicPush } from '../../lib/push';
 import { LoadError, SkeletonCard } from '../feedback';
 import { colors, elevated } from '../ui';
 
@@ -33,8 +34,9 @@ export function RequestsPanel({ onCount }: { onCount?: (open: number) => void })
   async function update(r: PatientRequest, status: PatientRequest['status']) {
     setSaving(r.id);
     const reply = (replies[r.id] ?? r.reply ?? '').trim() || null;
-    await supabase.from('patient_requests').update({ status, reply }).eq('id', r.id);
+    const { error } = await supabase.from('patient_requests').update({ status, reply }).eq('id', r.id);
     setSaving(null);
+    if (!error) flushClinicPush();
     load();
   }
 

@@ -5,6 +5,7 @@ import { logAccess } from '../../lib/accessLog';
 import { DOC_KIND_LABEL, openDocument } from '../../lib/clinicDocs';
 import { newId } from '../../lib/offlineQueue';
 import { supabase, type ClinicDocument } from '../../lib/supabase';
+import { flushClinicPush } from '../../lib/push';
 import { Button, colors } from '../ui';
 
 const KINDS = Object.keys(DOC_KIND_LABEL) as ClinicDocument['kind'][];
@@ -51,6 +52,7 @@ export function DocumentsPanel({ patientId }: { patientId: string }) {
         throw ins.error;
       }
       logAccess(patientId, 'enviou_documento');
+      flushClinicPush();
       setTitle('');
       setMsg({ ok: true, text: 'Enviado. O paciente já vê em "Meu consultório".' });
       load();

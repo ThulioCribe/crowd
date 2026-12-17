@@ -15,6 +15,7 @@ import { clearUserCache } from '../lib/cache';
 import { logAccess } from '../lib/accessLog';
 import { useProfileAccess } from '../lib/role';
 import { supabase } from '../lib/supabase';
+import { unregisterClinicPush } from '../lib/push';
 
 const HERO = '#9E1B2D';
 const DAY = 86400000;
@@ -80,6 +81,7 @@ export default function Medico() {
   async function signOut() {
     const { data } = await supabase.auth.getUser();
     if (data.user) await clearUserCache(data.user.id);
+    await unregisterClinicPush();
     await supabase.auth.signOut();
     router.replace('/login');
   }

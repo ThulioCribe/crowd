@@ -6,6 +6,7 @@ import Svg, { Line, Path, Rect } from 'react-native-svg';
 import { clinic } from '../lib/clinic';
 import { clearUserCache } from '../lib/cache';
 import { supabase } from '../lib/supabase';
+import { unregisterClinicPush } from '../lib/push';
 import { colors } from './ui';
 
 export function MenuButton({ onPress, color = '#fff' }: { onPress: () => void; color?: string }) {
@@ -62,6 +63,7 @@ export function AppMenu({
     onClose();
     const { data } = await supabase.auth.getUser();
     if (data.user) await clearUserCache(data.user.id);
+    await unregisterClinicPush();
     await supabase.auth.signOut();
     router.replace('/login');
   }

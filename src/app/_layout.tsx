@@ -8,6 +8,7 @@ import { ToastHost } from '../components/toast';
 import { colors } from '../components/ui';
 import { AuthProvider, useAuth } from '../lib/auth';
 import { useOnline } from '../lib/net';
+import { registerForClinicPush } from '../lib/push';
 import { installGlobalErrorHandler, reportError } from '../lib/errorReporting';
 import { flushQueue, useQueueSync } from '../lib/offlineQueue';
 import { useReminderSync } from '../lib/reminderSync';
@@ -42,6 +43,10 @@ function OfflineSync() {
   useQueueSync(session?.user.id ?? null, online);
   const { role } = useProfileAccess();
   useReminderSync(session?.user.id ?? null, role === 'patient');
+  // Patients receive the clinic's messages (notices, answers, documents).
+  useEffect(() => {
+    if (session && role === 'patient') registerForClinicPush();
+  }, [session, role]);
   useEffect(() => {
     const sub = AppState.addEventListener('change', (s) => {
       if (s === 'active') flushQueue();
@@ -49,13 +54,14 @@ function OfflineSync() {
     return () => sub.remove();
   }, []);
 
-  // Tapping an appointment reminder opens the Consultas tab (to confirm or join online).
+  // Tapping an appointment reminder opens the Consultas tab (to confirm or join online);
+  // a message from the clinic opens "Meu consultório".
   const response = Notifications.useLastNotificationResponse();
   useEffect(() => {
     if (!response || !session || role !== 'patient') return;
     const url = response.notification.request.content.data?.url;
-    if (response.actionIdentifier === Notifications.DEFAULT_ACTION_IDENTIFIER && url === '/agenda') {
-      router.push('/agenda');
+    if (response.actionIdentifier === Notifications.DEFAULT_ACTION_IDENTIFIER && (url === '/agenda' || url === '/consultorio')) {
+      router.push(url);
     }
     Notifications.clearLastNotificationResponseAsync().catch(() => {});
   }, [response, session, role]);

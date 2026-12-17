@@ -6,6 +6,7 @@ import { Button, colors } from '../components/ui';
 import { useAuth } from '../lib/auth';
 import { TERMS_DOCUMENT, TERMS_SECTIONS, TERMS_VERSION } from '../lib/legal';
 import { supabase } from '../lib/supabase';
+import { unregisterClinicPush } from '../lib/push';
 
 const HERO = '#9E1B2D';
 
@@ -32,6 +33,7 @@ export default function Termos() {
   }
 
   async function decline() {
+    await unregisterClinicPush();
     await supabase.auth.signOut();
     router.replace('/login');
   }

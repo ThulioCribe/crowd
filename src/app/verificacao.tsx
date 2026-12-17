@@ -5,6 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { SvgXml } from 'react-native-svg';
 import { Button, colors, elevated } from '../components/ui';
 import { supabase } from '../lib/supabase';
+import { unregisterClinicPush } from '../lib/push';
 
 const HERO = '#9E1B2D';
 
@@ -52,6 +53,7 @@ export default function Verificacao() {
   }
 
   async function signOut() {
+    await unregisterClinicPush();
     await supabase.auth.signOut();
     router.replace('/login');
   }

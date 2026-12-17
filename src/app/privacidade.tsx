@@ -9,6 +9,7 @@ import { ACCESS_LABEL, type AccessAction } from '../lib/accessLog';
 import { clearUserCache } from '../lib/cache';
 import { setSharing, useProfileAccess } from '../lib/role';
 import { supabase } from '../lib/supabase';
+import { unregisterClinicPush } from '../lib/push';
 
 const HERO = '#9E1B2D';
 const TABLES = [
@@ -23,6 +24,7 @@ const TABLES = [
   { table: 'patient_requests', label: 'Pedidos ao consultório', key: 'patient_id' },
   { table: 'consents', label: 'Aceites dos termos', key: 'user_id' },
   { table: 'access_logs', label: 'Acessos do consultório', key: 'patient_id' },
+  { table: 'push_tokens', label: 'Celulares que recebem avisos', key: 'user_id' },
 ] as const;
 
 export default function Privacidade() {
@@ -89,6 +91,7 @@ export default function Privacidade() {
       return;
     }
     if (session) await clearUserCache(session.user.id, true);
+    await unregisterClinicPush();
     await supabase.auth.signOut();
     router.replace('/login');
   }

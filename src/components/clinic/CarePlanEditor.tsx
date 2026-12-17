@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Text, TextInput, View } from 'react-native';
 import { logAccess } from '../../lib/accessLog';
 import { supabase, type CarePlan } from '../../lib/supabase';
+import { flushClinicPush } from '../../lib/push';
 import { Button, colors } from '../ui';
 
 const FREQS = ['1x ao dia, de manhã', '2x ao dia, manhã e noite', '3x por semana', '1x por semana'];
@@ -58,6 +59,7 @@ export function CarePlanEditor({ patientId }: { patientId: string }) {
     setBusy(false);
     if (error) return setMsg({ ok: false, text: 'Não foi possível salvar. O paciente pode ter desligado o compartilhamento.' });
     logAccess(patientId, 'editou_plano');
+    flushClinicPush();
     setUpdatedAt(data?.updated_at ?? new Date().toISOString());
     setMsg({ ok: true, text: 'Plano salvo. O paciente já vê no app.' });
   }

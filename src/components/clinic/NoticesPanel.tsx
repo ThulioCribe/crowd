@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Alert, Pressable, Text, TextInput, View } from 'react-native';
 import { activeNotices } from '../../lib/clinicDocs';
 import { supabase, type ClinicNotice } from '../../lib/supabase';
+import { flushClinicPush } from '../../lib/push';
 import { LoadError, SkeletonCard } from '../feedback';
 import { Button, colors, elevated } from '../ui';
 
@@ -45,6 +46,7 @@ export function NoticesPanel() {
     const { error: e } = await supabase.from('clinic_notices').insert({ title: title.trim(), body: body.trim(), expires_on });
     setBusy(false);
     if (e) return setError('Não foi possível publicar. Tente de novo.');
+    flushClinicPush();
     setTitle('');
     setBody('');
     setUntil('');
