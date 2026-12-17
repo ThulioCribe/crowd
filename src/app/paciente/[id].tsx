@@ -7,6 +7,7 @@ import { DocumentsPanel } from '../../components/clinic/DocumentsPanel';
 import { PressureChart } from '../../components/PressureChart';
 import { colors } from '../../components/ui';
 import { adherence, localDate } from '../../lib/adherence';
+import { logAccess } from '../../lib/accessLog';
 import { buildAlerts } from '../../lib/doctor';
 import { classifyPressure } from '../../lib/pressure';
 import {
@@ -48,6 +49,7 @@ export default function Paciente() {
 
   useEffect(() => {
     if (!id) return;
+    logAccess(id, 'abriu_ficha');
     (async () => {
       const [p, r, m, l, h, a] = await Promise.all([
         supabase.from('profiles').select('*').eq('id', id).maybeSingle(),

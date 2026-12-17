@@ -1,5 +1,5 @@
 import { router, useFocusEffect } from 'expo-router';
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Pressable, RefreshControl, ScrollView, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { NoticesPanel } from '../components/clinic/NoticesPanel';
@@ -11,6 +11,7 @@ import { useAuth } from '../lib/auth';
 import { clinic } from '../lib/clinic';
 import { classifyPressure } from '../lib/pressure';
 import { clearUserCache } from '../lib/cache';
+import { logAccess } from '../lib/accessLog';
 import { useProfileAccess } from '../lib/role';
 import { supabase } from '../lib/supabase';
 
@@ -30,6 +31,13 @@ export default function Medico() {
   const [openRequests, setOpenRequests] = useState<number | null>(null);
   const current = tab ?? (role === 'secretary' ? 'pedidos' : 'pacientes');
 
+  // The clinic area requires two-step verification (the database enforces it too).
+  useEffect(() => {
+    supabase.auth.mfa.getAuthenticatorAssuranceLevel().then(({ data }) => {
+      if (data && data.currentLevel !== 'aal2') router.replace('/verificacao');
+    });
+  }, []);
+
   const load = useCallback(async () => {
     if (!session) return;
     const since30 = new Date(Date.now() - 30 * DAY).toISOString();
@@ -48,6 +56,7 @@ export default function Medico() {
       const { alerts, avg7, adherence7 } = buildAlerts(readings, by(h.data, patient.id), by(m.data, patient.id), by(l.data, patient.id));
       return { patient, last: readings[0] ?? null, avg7, adherence7, nextAppt: by(a.data, patient.id)[0] ?? null, alerts };
     });
+    logAccess(null, 'viu_lista');
     list.sort((x, y) => (y.alerts[0]?.level ?? -1) - (x.alerts[0]?.level ?? -1) || (x.patient.full_name ?? '').localeCompare(y.patient.full_name ?? ''));
     setItems(list);
     setLoaded(true);

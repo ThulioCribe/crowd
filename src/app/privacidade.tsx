@@ -1,10 +1,11 @@
 import { router } from 'expo-router';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Alert, Pressable, ScrollView, Share, Switch, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Button, colors } from '../components/ui';
 import { useAuth } from '../lib/auth';
 import { clinic } from '../lib/clinic';
+import { ACCESS_LABEL, type AccessAction } from '../lib/accessLog';
 import { clearUserCache } from '../lib/cache';
 import { setSharing, useProfileAccess } from '../lib/role';
 import { supabase } from '../lib/supabase';
@@ -20,6 +21,8 @@ const TABLES = [
   { table: 'care_plans', label: 'Plano de cuidado', key: 'patient_id' },
   { table: 'clinic_documents', label: 'Documentos do consultório', key: 'patient_id' },
   { table: 'patient_requests', label: 'Pedidos ao consultório', key: 'patient_id' },
+  { table: 'consents', label: 'Aceites dos termos', key: 'user_id' },
+  { table: 'access_logs', label: 'Acessos do consultório', key: 'patient_id' },
 ] as const;
 
 export default function Privacidade() {
@@ -29,6 +32,18 @@ export default function Privacidade() {
   const { sharing, refresh } = useProfileAccess();
   const [deleting, setDeleting] = useState(false);
   const [confirmText, setConfirmText] = useState('');
+  const [accesses, setAccesses] = useState<{ id: number; actor_name: string | null; actor_role: string; action: AccessAction; created_at: string }[] | null>(null);
+
+  useEffect(() => {
+    if (!session) return;
+    supabase
+      .from('access_logs')
+      .select('id, actor_name, actor_role, action, created_at')
+      .eq('patient_id', session.user.id)
+      .order('created_at', { ascending: false })
+      .limit(20)
+      .then(({ data }) => setAccesses(data ?? []));
+  }, [session]);
   const [message, setMessage] = useState<{ kind: 'error' | 'info'; text: string } | null>(null);
 
   async function exportData() {
@@ -123,6 +138,29 @@ export default function Privacidade() {
           </View>
           <Text style={{ fontSize: 14, color: colors.muted }}>{sharing ? 'Compartilhamento ligado.' : 'Compartilhamento desligado: o médico não vê seus dados.'}</Text>
         </View>
+
+        <View style={card}>
+          <Label text="Quem acessou meus dados" />
+          {accesses === null ? (
+            <Text style={{ fontSize: 15, color: colors.muted }}>Carregando…</Text>
+          ) : accesses.length === 0 ? (
+            <Text style={{ fontSize: 16, lineHeight: 23, color: colors.muted }}>Ninguém do consultório acessou seus dados até agora.</Text>
+          ) : (
+            accesses.map((a) => (
+              <Text key={a.id} style={{ fontSize: 15, lineHeight: 21, color: colors.text }}>
+                <Text style={{ fontWeight: '700' }}>{new Date(a.created_at).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })}</Text>
+                {' · '}
+                {a.actor_name || (a.actor_role === 'doctor' ? 'Médico' : 'Secretária')} {ACCESS_LABEL[a.action] ?? a.action}
+              </Text>
+            ))
+          )}
+          <Text style={{ fontSize: 13, color: colors.muted }}>Cada acesso do consultório à sua ficha fica registrado aqui.</Text>
+        </View>
+
+        <Pressable onPress={() => router.push('/termos')} accessibilityRole="link" style={({ pressed }) => [card, { flexDirection: 'row', alignItems: 'center', backgroundColor: pressed ? '#FBF6F5' : '#fff' }]}>
+          <Text style={{ flex: 1, fontSize: 17, fontWeight: '700', color: colors.text }}>Termos de uso e política de privacidade</Text>
+          <Text style={{ fontSize: 24, color: '#C9C1BF' }}>›</Text>
+        </Pressable>
 
         <View style={card}>
           <Label text="Baixar meus dados" />

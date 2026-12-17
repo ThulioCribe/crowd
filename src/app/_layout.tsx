@@ -32,6 +32,8 @@ export default function RootLayout() {
           <Stack.Screen name="index" />
           <Stack.Screen name="login" />
           <Stack.Screen name="recuperar-senha" />
+          <Stack.Screen name="termos" />
+          <Stack.Screen name="verificacao" />
           <Stack.Screen name="perfil" />
           <Stack.Screen name="diario" />
           <Stack.Screen name="consultorio" />

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Text, TextInput, View } from 'react-native';
+import { logAccess } from '../../lib/accessLog';
 import { supabase, type CarePlan } from '../../lib/supabase';
 import { Button, colors } from '../ui';
 
@@ -56,6 +57,7 @@ export function CarePlanEditor({ patientId }: { patientId: string }) {
       .maybeSingle();
     setBusy(false);
     if (error) return setMsg({ ok: false, text: 'Não foi possível salvar. O paciente pode ter desligado o compartilhamento.' });
+    logAccess(patientId, 'editou_plano');
     setUpdatedAt(data?.updated_at ?? new Date().toISOString());
     setMsg({ ok: true, text: 'Plano salvo. O paciente já vê no app.' });
   }

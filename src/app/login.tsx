@@ -14,6 +14,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path, Polyline, Rect } from 'react-native-svg';
 import { Button, colors } from '../components/ui';
 import { clinic } from '../lib/clinic';
+import { TERMS_VERSION } from '../lib/legal';
 import { isSupabaseConfigured, supabase } from '../lib/supabase';
 
 const HERO = '#9E1B2D';
@@ -35,11 +36,16 @@ export default function Login() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
+  const [acceptTerms, setAcceptTerms] = useState(false);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<{ kind: 'error' | 'info'; text: string } | null>(null);
 
   async function submit() {
     setMessage(null);
+    if (mode === 'cadastrar' && !acceptTerms) {
+      setMessage({ kind: 'error', text: 'Para criar a conta, aceite os termos de uso e a política de privacidade.' });
+      return;
+    }
     if (mode === 'cadastrar' && name.trim().length < 3) {
       setMessage({ kind: 'error', text: 'Informe seu nome completo.' });
       return;
@@ -62,7 +68,7 @@ export default function Login() {
         const { data, error } = await supabase.auth.signUp({
           email: email.trim(),
           password,
-          options: { data: { full_name: name.trim() } },
+          options: { data: { full_name: name.trim(), terms_version: TERMS_VERSION } },
         });
         if (error) throw error;
         if (data.session) router.replace('/');
@@ -188,6 +194,26 @@ export default function Login() {
               }
             />
 
+            {mode === 'cadastrar' && (
+              <Pressable
+                onPress={() => setAcceptTerms((v) => !v)}
+                accessibilityRole="checkbox"
+                accessibilityState={{ checked: acceptTerms }}
+                style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 10 }}
+              >
+                <View style={{ width: 24, height: 24, borderRadius: 6, borderWidth: 2, marginTop: 1, borderColor: acceptTerms ? colors.primary : '#C9C1BF', backgroundColor: acceptTerms ? colors.primary : '#fff', alignItems: 'center', justifyContent: 'center' }}>
+                  {acceptTerms && <Text style={{ color: '#fff', fontWeight: '900', fontSize: 14 }}>✓</Text>}
+                </View>
+                <Text style={{ flex: 1, fontSize: 15, lineHeight: 21, color: colors.text }}>
+                  Li e aceito os{' '}
+                  <Text onPress={() => router.push('/termos')} style={{ color: colors.primary, fontWeight: '700', textDecorationLine: 'underline' }}>
+                    termos de uso e a política de privacidade
+                  </Text>
+                  , inclusive o uso dos meus dados de saúde para o meu acompanhamento.
+                </Text>
+              </Pressable>
+            )}
+
             {message && <Notice kind={message.kind} text={message.text} />}
 
             <Button title={mode === 'entrar' ? 'Entrar' : 'Criar minha conta'} onPress={submit} loading={busy} />
@@ -203,12 +229,6 @@ export default function Login() {
               </Pressable>
             )}
 
-            {mode === 'cadastrar' && (
-              <Text style={{ fontSize: 14, lineHeight: 20, color: colors.muted }}>
-                Ao criar a conta, você concorda que suas medições sejam guardadas com segurança para o seu
-                acompanhamento médico.
-              </Text>
-            )}
           </View>
 
           {/* Trust */}

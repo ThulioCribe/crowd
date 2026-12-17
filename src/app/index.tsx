@@ -3,7 +3,9 @@ import { useEffect, useRef, useState } from 'react';
 import { Animated, Easing, Text, View } from 'react-native';
 import Svg, { Path, Polyline } from 'react-native-svg';
 import { useAuth } from '../lib/auth';
+import { TERMS_DOCUMENT, TERMS_VERSION } from '../lib/legal';
 import { isStaff, useProfileAccess } from '../lib/role';
+import { supabase } from '../lib/supabase';
 
 const HERO = '#9E1B2D';
 const MIN_SPLASH_MS = 1400;
@@ -12,6 +14,42 @@ const MIN_SPLASH_MS = 1400;
 export default function Index() {
   const { session, loading } = useAuth();
   const { role } = useProfileAccess();
+  // Where to go after the checks: terms accepted? staff verified with two steps?
+  const [target, setTarget] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!session || !role) return;
+    let cancelled = false;
+    (async () => {
+      let accepted = true;
+      try {
+        const { data, error } = await supabase
+          .from('consents')
+          .select('id')
+          .eq('user_id', session.user.id)
+          .eq('document', TERMS_DOCUMENT)
+          .eq('version', TERMS_VERSION)
+          .limit(1);
+        if (!error && (data ?? []).length === 0) {
+          // Accepted at sign-up (stored with the account): record it now.
+          if (session.user.user_metadata?.terms_version === TERMS_VERSION) {
+            await supabase.from('consents').insert({ user_id: session.user.id, document: TERMS_DOCUMENT, version: TERMS_VERSION });
+          } else accepted = false;
+        }
+      } catch {
+        // Offline: let the patient in; the check runs again next time.
+      }
+      let next = accepted ? (isStaff(role) ? '/medico' : '/inicio') : '/termos?aceite=1';
+      if (accepted && isStaff(role)) {
+        const { data } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
+        if (data?.currentLevel !== 'aal2') next = '/verificacao';
+      }
+      if (!cancelled) setTarget(next);
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [session, role]);
   const [minTimePassed, setMinTimePassed] = useState(false);
   const scale = useRef(new Animated.Value(1)).current;
 
@@ -35,7 +73,7 @@ export default function Index() {
 
   if (!loading && minTimePassed) {
     if (!session) return <Redirect href="/login" />;
-    if (role) return <Redirect href={isStaff(role) ? '/medico' : '/inicio'} />;
+    if (target) return <Redirect href={target as '/inicio'} />;
   }
 
   return (

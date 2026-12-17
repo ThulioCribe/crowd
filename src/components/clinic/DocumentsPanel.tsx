@@ -1,6 +1,7 @@
 import * as DocumentPicker from 'expo-document-picker';
 import { useCallback, useEffect, useState } from 'react';
 import { Alert, Pressable, Text, TextInput, View } from 'react-native';
+import { logAccess } from '../../lib/accessLog';
 import { DOC_KIND_LABEL, openDocument } from '../../lib/clinicDocs';
 import { newId } from '../../lib/offlineQueue';
 import { supabase, type ClinicDocument } from '../../lib/supabase';
@@ -49,6 +50,7 @@ export function DocumentsPanel({ patientId }: { patientId: string }) {
         await supabase.storage.from('documents').remove([path]);
         throw ins.error;
       }
+      logAccess(patientId, 'enviou_documento');
       setTitle('');
       setMsg({ ok: true, text: 'Enviado. O paciente já vê em "Meu consultório".' });
       load();
@@ -108,7 +110,7 @@ export function DocumentsPanel({ patientId }: { patientId: string }) {
               {DOC_KIND_LABEL[d.kind]} · {new Date(d.created_at).toLocaleDateString('pt-BR')}
             </Text>
           </View>
-          <Pressable onPress={() => openDocument(d)} hitSlop={8}>
+          <Pressable onPress={() => { logAccess(patientId, 'abriu_documento'); openDocument(d); }} hitSlop={8}>
             <Text style={{ fontSize: 14, fontWeight: '700', color: colors.primary }}>Abrir</Text>
           </Pressable>
           <Pressable onPress={() => remove(d)} hitSlop={8}>

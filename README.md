@@ -126,3 +126,10 @@ Nenhum usuário consegue se dar o perfil de médico sozinho. Só quem tem acesso
 ```sql
 update public.profiles set role = 'secretary' where email = 'EMAIL_DA_SECRETARIA';
 ```
+
+## Segurança e LGPD
+
+- **Dados no celular criptografados:** a sessão, as cópias das telas e a fila sem internet são cifradas com AES-256. A chave fica no cofre seguro do celular, que é o Keychain no iPhone e o Keystore no Android.
+- **Termos de uso e política de privacidade:** o texto fica em `src/lib/legal.ts`. **Hoje ele é um rascunho, e o advogado precisa revisá-lo e substituí-lo antes do lançamento.** O aceite fica registrado na tabela `consents`, com a versão e a data. Quando o texto mudar, troque `TERMS_VERSION`, e todos os usuários vão aceitar a versão nova ao abrir o app.
+- **Verificação em duas etapas** para o médico e a secretária: no primeiro acesso, eles configuram um aplicativo autenticador, e depois digitam o código a cada login. O próprio banco de dados só libera os dados clínicos, os pedidos e os recados para sessões verificadas dessa forma. Se alguém perder o celular com o autenticador, apague o fator em Supabase > Authentication > Users, no usuário, em MFA factors. No próximo login, ele configura de novo.
+- **Registro de acessos:** cada vez que o consultório abre uma ficha, vê a lista, abre ou envia um documento ou edita o plano, isso fica registrado na tabela `access_logs`. O paciente vê esses acessos em Privacidade e dados.

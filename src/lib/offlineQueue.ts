@@ -1,4 +1,4 @@
-import AsyncStorage from '@react-native-async-storage/async-storage';
+import { secureStorage } from './secureStorage';
 import * as Crypto from 'expo-crypto';
 import { useEffect, useState } from 'react';
 import { isNetworkError } from './net';
@@ -28,7 +28,7 @@ const emit = () => listeners.forEach((l) => l(queue));
 async function persist() {
   if (!userId) return;
   try {
-    await AsyncStorage.setItem(storageKey(), JSON.stringify(queue));
+    await secureStorage.setItem(storageKey(), JSON.stringify(queue));
   } catch {}
 }
 
@@ -38,7 +38,7 @@ export async function initQueue(id: string | null) {
   queue = [];
   if (id) {
     try {
-      const raw = await AsyncStorage.getItem(storageKey());
+      const raw = await secureStorage.getItem(storageKey());
       queue = raw ? JSON.parse(raw) : [];
     } catch {
       queue = [];
