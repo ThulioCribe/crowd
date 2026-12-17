@@ -66,12 +66,21 @@ type GEvent = {
   location?: string;
   start?: { dateTime?: string; date?: string };
   attendees?: { email?: string; responseStatus?: string }[];
+  hangoutLink?: string;
+  conferenceData?: { entryPoints?: { entryPointType?: string; uri?: string }[] };
+  meetUrl?: string;
 };
 
 const stripHtml = (s?: string) =>
   s ? s.replace(/<br\s*\/?>/gi, '\n').replace(/<[^>]+>/g, '').replace(/&nbsp;/g, ' ').trim().slice(0, 1000) || null : null;
 
 const CACHE_MS = 5 * 60 * 1000;
+
+// Google Meet link of an online appointment, if any (only meet.google.com links are kept).
+function meetLink(e: GEvent): string | undefined {
+  const uri = e.hangoutLink ?? e.conferenceData?.entryPoints?.find((p) => p.entryPointType === 'video')?.uri;
+  return uri && uri.startsWith('https://meet.google.com/') ? uri : undefined;
+}
 
 // Reads the clinic calendar from Google, or reuses the copy read in the last
 // few minutes (only the fields the app needs, attendees as lowercase e-mails).
@@ -106,6 +115,7 @@ async function clinicEvents(admin: any, timeMin: string): Promise<GEvent[]> {
         location: e.location,
         start: e.start,
         attendees: (e.attendees ?? []).map((a) => ({ email: a.email?.toLowerCase() })),
+        meetUrl: meetLink(e),
       });
     }
     pageToken = body.nextPageToken;
@@ -149,6 +159,7 @@ Deno.serve(async (req) => {
           scheduled_at: new Date(start).toISOString(),
           location: e.location?.trim() || null,
           notes: stripHtml(e.description),
+          meet_url: e.meetUrl ?? null,
         };
       });
       const { error } = await admin.from('appointments').upsert(rows, { onConflict: 'external_id', ignoreDuplicates: false });

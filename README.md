@@ -66,6 +66,10 @@ O app recupera a senha por **código enviado por e-mail**. Ele não usa link, en
 
 O consultório marca a consulta no Google Agenda e coloca o **e-mail do paciente**, o mesmo que ele usa no app, como **convidado**. Quando o paciente abre a aba Consultas, o app traz essa consulta sozinho. Ela aparece com a etiqueta "Marcado pelo consultório" e já ativa os lembretes. Se o consultório remarcar ou cancelar no Google Agenda, o app atualiza na próxima vez que o paciente abrir a aba.
 
+- **Consulta online:** se o evento tiver Google Meet, o app mostra o botão "Entrar na consulta".
+- **Confirmação de presença:** o paciente responde "Vou comparecer" ou "Não vou poder ir" no app. Um dia antes, o lembrete pede essa confirmação. O médico e a secretária veem as respostas na aba **Agenda** da área do consultório. Se a consulta for remarcada, a confirmação é pedida de novo.
+- Importante: crie as consultas sempre na agenda ligada ao app (hoje, "agendaconsultorio"), não na agenda principal.
+
 Quem faz isso é a função `supabase/functions/sync-clinic-calendar`, que já está publicada no Supabase. Para ela funcionar, a configuração precisa ser feita uma única vez:
 
 1. **Google Cloud** (console.cloud.google.com), com a conta do consultório:

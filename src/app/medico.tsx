@@ -2,6 +2,7 @@ import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Pressable, RefreshControl, ScrollView, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { ClinicAgendaPanel } from '../components/clinic/ClinicAgendaPanel';
 import { NoticesPanel } from '../components/clinic/NoticesPanel';
 import { RequestsPanel } from '../components/clinic/RequestsPanel';
 import { colors } from '../components/ui';
@@ -27,7 +28,7 @@ export default function Medico() {
   const [refreshing, setRefreshing] = useState(false);
   const { role } = useProfileAccess();
   const isDoctor = role === 'doctor';
-  const [tab, setTab] = useState<'pacientes' | 'pedidos' | 'recados' | null>(null);
+  const [tab, setTab] = useState<'pacientes' | 'agenda' | 'pedidos' | 'recados' | null>(null);
   const [openRequests, setOpenRequests] = useState<number | null>(null);
   const current = tab ?? (role === 'secretary' ? 'pedidos' : 'pacientes');
 
@@ -108,9 +109,10 @@ export default function Medico() {
           {(
             [
               ...(isDoctor ? [{ key: 'pacientes', label: 'Pacientes' }] : []),
+              { key: 'agenda', label: 'Agenda' },
               { key: 'pedidos', label: openRequests ? `Pedidos (${openRequests})` : 'Pedidos' },
               { key: 'recados', label: 'Recados' },
-            ] as { key: 'pacientes' | 'pedidos' | 'recados'; label: string }[]
+            ] as { key: 'pacientes' | 'agenda' | 'pedidos' | 'recados'; label: string }[]
           ).map((t) => (
             <Pressable
               key={t.key}
@@ -119,13 +121,14 @@ export default function Medico() {
               accessibilityState={{ selected: current === t.key }}
               style={{ flex: 1, minHeight: 46, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: current === t.key ? colors.primary : 'transparent' }}
             >
-              <Text style={{ fontSize: 15, fontWeight: '800', color: current === t.key ? '#fff' : colors.text }}>{t.label}</Text>
+              <Text numberOfLines={1} adjustsFontSizeToFit style={{ fontSize: 14, fontWeight: '800', color: current === t.key ? '#fff' : colors.text }}>{t.label}</Text>
             </Pressable>
           ))}
         </View>
 
         {current === 'pedidos' && <RequestsPanel onCount={setOpenRequests} />}
         {current === 'recados' && <NoticesPanel />}
+        {current === 'agenda' && <ClinicAgendaPanel />}
 
         {current === 'pacientes' && isDoctor && (
         <>

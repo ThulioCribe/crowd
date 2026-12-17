@@ -66,6 +66,11 @@ export type Appointment = {
   created_at: string;
   source: 'patient' | 'clinic';
   external_id: string | null;
+  /** Google Meet link of an online clinic appointment. */
+  meet_url?: string | null;
+  /** The patient's answer to a clinic appointment. */
+  attendance?: 'confirmed' | 'cancel_requested' | null;
+  attendance_at?: string | null;
 };
 
 export type HealthLog = {

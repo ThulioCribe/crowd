@@ -135,11 +135,17 @@ export async function syncAppointmentReminders(appointments: Appointment[]): Pro
       for (const lead of APPT_LEADS) {
         const when = at - lead.ms;
         if (when <= now + 60_000) continue;
+        const askConfirm = a.source === 'clinic' && !a.attendance && lead.ms >= 24 * 3600 * 1000;
+        const online = a.meet_url ? 'Consulta online: o link está no app' : null;
         await Notifications.scheduleNotificationAsync({
           content: {
-            title: `${a.kind === 'exame' ? 'Exame' : 'Consulta'} ${lead.label}: ${a.title}`,
-            body: [`Às ${time}`, a.location, a.notes].filter(Boolean).join(' · '),
-            data: { kind: 'appt', appointmentId: a.id },
+            title: askConfirm
+              ? `${a.kind === 'exame' ? 'Exame' : 'Consulta'} amanhã: confirme sua presença`
+              : `${a.kind === 'exame' ? 'Exame' : 'Consulta'} ${lead.label}: ${a.title}`,
+            body: askConfirm
+              ? `${a.title}, às ${time}. Toque para confirmar ou avisar o consultório.`
+              : [`Às ${time}`, online ?? a.location, a.notes].filter(Boolean).join(' · '),
+            data: { kind: 'appt', appointmentId: a.id, url: '/agenda' },
           },
           trigger: {
             type: Notifications.SchedulableTriggerInputTypes.DATE,

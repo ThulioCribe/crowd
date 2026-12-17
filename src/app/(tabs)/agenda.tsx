@@ -1,5 +1,5 @@
 import { useEffect, useState, type ComponentProps } from 'react';
-import { Alert, KeyboardAvoidingView, Modal, Platform, Pressable, RefreshControl, ScrollView, Text, TextInput, View } from 'react-native';
+import { Alert, KeyboardAvoidingView, Linking, Modal, Platform, Pressable, RefreshControl, ScrollView, Text, TextInput, View } from 'react-native';
 import DateTimePicker, { type DateTimePickerEvent } from '@react-native-community/datetimepicker';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { CachedNote, LoadError, SkeletonCard } from '../../components/feedback';
@@ -107,7 +107,22 @@ export default function Agenda() {
       setFormOpen(true);
     },
     onDelete: () => remove(a),
+    onAttend: (v: Appointment['attendance']) => attend(a, v),
   });
+
+  async function saveAttendance(a: Appointment, value: Appointment['attendance']) {
+    const { error } = await supabase.from('appointments').update({ attendance: value ?? null }).eq('id', a.id);
+    if (error) Alert.alert('Não foi possível enviar', 'Verifique a internet e tente de novo.');
+    load(false);
+  }
+
+  function attend(a: Appointment, value: Appointment['attendance']) {
+    if (value !== 'cancel_requested') return saveAttendance(a, value);
+    Alert.alert('Não vai poder ir?', 'Vamos avisar o consultório, que vai entrar em contato para remarcar.', [
+      { text: 'Voltar', style: 'cancel' },
+      { text: 'Avisar o consultório', style: 'destructive', onPress: () => saveAttendance(a, value) },
+    ]);
+  }
 
   async function markDone(a: Appointment) {
     await supabase.from('appointments').update({ done: !a.done }).eq('id', a.id);
@@ -209,17 +224,7 @@ export default function Agenda() {
             <Text style={{ fontSize: 16, lineHeight: 23, color: colors.muted }}>Nenhuma consulta ou exame marcado.</Text>
           ) : (
             upcoming.map((a, i) => (
-              <ApptCard
-                key={a.id}
-                a={a}
-                highlight={i === 0}
-                onDone={() => markDone(a)}
-                onEdit={() => {
-                  setEditing(a);
-                  setFormOpen(true);
-                }}
-                onDelete={() => remove(a)}
-              />
+              <ApptCard key={a.id} a={a} highlight={i === 0} {...cardActions(a)} />
             ))
           )}
 
@@ -231,16 +236,7 @@ export default function Agenda() {
               </Pressable>
               {showPast &&
                 past.map((a) => (
-                  <ApptCard
-                    key={a.id}
-                    a={a}
-                    onDone={() => markDone(a)}
-                    onEdit={() => {
-                      setEditing(a);
-                      setFormOpen(true);
-                    }}
-                    onDelete={() => remove(a)}
-                  />
+                  <ApptCard key={a.id} a={a} {...cardActions(a)} />
                 ))}
             </>
           )}
@@ -268,12 +264,14 @@ function ApptCard({
   onDone,
   onEdit,
   onDelete,
+  onAttend,
 }: {
   a: Appointment;
   highlight?: boolean;
   onDone: () => void;
   onEdit: () => void;
   onDelete: () => void;
+  onAttend: (v: Appointment['attendance']) => void;
 }) {
   const d = new Date(a.scheduled_at);
   // Every appointment still ahead gets the red date box; past or done ones stay gray.
@@ -302,7 +300,23 @@ function ApptCard({
           {a.location ? <Text style={{ fontSize: 14, color: colors.muted }}>📍 {a.location}</Text> : null}
         </View>
       </View>
-      {a.source === 'clinic' && !a.done && (
+      {a.meet_url && ahead ? (
+        <View style={{ backgroundColor: '#EAF1FB', borderRadius: 14, padding: 12, gap: 10 }}>
+          <Text style={{ fontSize: 15, lineHeight: 21, color: '#1F3F6B', fontWeight: '600' }}>
+            🎥 Consulta online. No horário, toque no botão para entrar pelo Google Meet.
+          </Text>
+          <Pressable
+            onPress={() => Linking.openURL(a.meet_url!)}
+            accessibilityRole="link"
+            accessibilityLabel="Entrar na consulta online"
+            style={({ pressed }) => ({ minHeight: 50, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: pressed ? '#174C87' : '#1F5FA8' })}
+          >
+            <Text style={{ fontSize: 17, fontWeight: '800', color: '#fff' }}>Entrar na consulta</Text>
+          </Pressable>
+        </View>
+      ) : null}
+      {a.source === 'clinic' && ahead && <Attendance a={a} onAttend={onAttend} />}
+      {a.source === 'clinic' && !a.done && !ahead && (
         <Text style={{ fontSize: 14, lineHeight: 20, color: colors.muted }}>Para remarcar ou cancelar, fale com o consultório.</Text>
       )}
       {a.notes ? (
@@ -318,6 +332,38 @@ function ApptCard({
             <Small text="Excluir" onPress={onDelete} color={colors.danger} />
           </>
         )}
+      </View>
+    </View>
+  );
+}
+
+/** The patient's answer to a clinic appointment: confirm, or tell the clinic they can't come. */
+function Attendance({ a, onAttend }: { a: Appointment; onAttend: (v: Appointment['attendance']) => void }) {
+  if (a.attendance === 'confirmed' || a.attendance === 'cancel_requested') {
+    const ok = a.attendance === 'confirmed';
+    return (
+      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10, backgroundColor: ok ? '#EAF3EC' : '#FFF4E5', borderRadius: 14, padding: 12 }}>
+        <Text style={{ flex: 1, fontSize: 15, lineHeight: 21, fontWeight: '700', color: ok ? GREEN : '#8A5300' }}>
+          {ok ? '✓ Presença confirmada' : 'Você avisou que não vai. O consultório vai entrar em contato para remarcar.'}
+        </Text>
+        <Pressable onPress={() => onAttend(null)} hitSlop={8} accessibilityRole="button" style={{ minHeight: 44, justifyContent: 'center' }}>
+          <Text style={{ fontSize: 15, fontWeight: '700', color: colors.primary }}>{ok ? 'Mudar' : 'Desfazer'}</Text>
+        </Pressable>
+      </View>
+    );
+  }
+  return (
+    <View style={{ gap: 8 }}>
+      <Text style={{ fontSize: 15, lineHeight: 21, color: colors.text, fontWeight: '600' }}>O consultório pede que você confirme sua presença.</Text>
+      <View style={{ flexDirection: 'row', gap: 8 }}>
+        <Pressable
+          onPress={() => onAttend('confirmed')}
+          accessibilityRole="button"
+          style={({ pressed }) => ({ flex: 1, minHeight: 50, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: pressed ? '#24663F' : GREEN })}
+        >
+          <Text style={{ fontSize: 16, fontWeight: '800', color: '#fff' }}>✓ Vou comparecer</Text>
+        </Pressable>
+        <Small text="Não vou poder ir" onPress={() => onAttend('cancel_requested')} color={colors.danger} />
       </View>
     </View>
   );

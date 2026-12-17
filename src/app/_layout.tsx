@@ -1,4 +1,5 @@
-import { Stack, usePathname, type ErrorBoundaryProps } from 'expo-router';
+import { router, Stack, usePathname, type ErrorBoundaryProps } from 'expo-router';
+import * as Notifications from 'expo-notifications';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
 import { AppState, Pressable, Text, View } from 'react-native';
@@ -46,6 +47,17 @@ function OfflineSync() {
     });
     return () => sub.remove();
   }, []);
+
+  // Tapping an appointment reminder opens the Consultas tab (to confirm or join online).
+  const response = Notifications.useLastNotificationResponse();
+  useEffect(() => {
+    if (!response || !session || role !== 'patient') return;
+    const url = response.notification.request.content.data?.url;
+    if (response.actionIdentifier === Notifications.DEFAULT_ACTION_IDENTIFIER && url === '/agenda') {
+      router.push('/agenda');
+    }
+    Notifications.clearLastNotificationResponseAsync().catch(() => {});
+  }, [response, session, role]);
   return null;
 }
 
