@@ -1,8 +1,9 @@
 import { useEffect, useState, type ComponentProps } from 'react';
-import { Alert, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import { Alert, KeyboardAvoidingView, Modal, Platform, Pressable, RefreshControl, ScrollView, Text, TextInput, View } from 'react-native';
 import DateTimePicker, { type DateTimePickerEvent } from '@react-native-community/datetimepicker';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { CachedNote, LoadError, SkeletonCard } from '../../components/feedback';
+import { dayKey, MonthCalendar } from '../../components/MonthCalendar';
 import { Button, colors } from '../../components/ui';
 import { useAuth } from '../../lib/auth';
 import { syncAppointmentReminders } from '../../lib/reminders';
@@ -63,6 +64,18 @@ export default function Agenda() {
   const [formOpen, setFormOpen] = useState(false);
   const [editing, setEditing] = useState<Appointment | null>(null);
   const [showPast, setShowPast] = useState(false);
+  const [month, setMonth] = useState(() => new Date());
+  const [day, setDay] = useState<string | null>(null);
+  const [refreshing, setRefreshing] = useState(false);
+
+  async function pullRefresh() {
+    setRefreshing(true);
+    try {
+      await remote.reload();
+    } finally {
+      setRefreshing(false);
+    }
+  }
 
   const remote = useLoad<Appointment[]>('appointments', async () => {
     // Bring in appointments the clinic booked in its Google Calendar (best effort).
@@ -81,6 +94,20 @@ export default function Agenda() {
   const now = Date.now();
   const upcoming = items.filter((a) => !a.done && new Date(a.scheduled_at).getTime() >= now - 2 * 3600e3);
   const past = items.filter((a) => !upcoming.includes(a)).reverse();
+  const ofDay = day ? items.filter((a) => dayKey(new Date(a.scheduled_at)) === day) : [];
+  const dayTitle = (() => {
+    if (!day) return '';
+    const [y, m, d] = day.split('-').map(Number);
+    return new Date(y, m, d).toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' });
+  })();
+  const cardActions = (a: Appointment) => ({
+    onDone: () => markDone(a),
+    onEdit: () => {
+      setEditing(a);
+      setFormOpen(true);
+    },
+    onDelete: () => remove(a),
+  });
 
   async function markDone(a: Appointment) {
     await supabase.from('appointments').update({ done: !a.done }).eq('id', a.id);
@@ -115,7 +142,11 @@ export default function Agenda() {
 
   return (
     <>
-      <ScrollView style={{ flex: 1, backgroundColor: colors.bg }} contentContainerStyle={{ paddingBottom: 40 }}>
+      <ScrollView
+        style={{ flex: 1, backgroundColor: colors.bg }}
+        contentContainerStyle={{ paddingBottom: 40 }}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={pullRefresh} tintColor="#fff" colors={[colors.primary]} />}
+      >
         <View style={{ backgroundColor: HERO, paddingTop: insets.top + 20, paddingHorizontal: 24, paddingBottom: 88 }}>
           <Text style={{ fontSize: 30, fontWeight: '800', color: '#fff', letterSpacing: -0.5 }}>Consultas e exames</Text>
           <Text style={{ marginTop: 4, fontSize: 16, color: 'rgba(255,255,255,0.85)' }}>
@@ -145,6 +176,27 @@ export default function Agenda() {
           </Pressable>
 
           {remote.cachedAt && <CachedNote at={remote.cachedAt} onRetry={() => load()} />}
+
+          <View style={card}>
+            <MonthCalendar month={month} items={items} selected={day} onSelect={setDay} onMonthChange={setMonth} />
+          </View>
+
+          {day ? (
+            <>
+              <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 4, gap: 12 }}>
+                <Text style={{ flex: 1, fontSize: 20, fontWeight: '800', color: colors.text, textTransform: 'capitalize' }}>{dayTitle}</Text>
+                <Pressable onPress={() => setDay(null)} hitSlop={8} accessibilityRole="button" style={{ minHeight: 44, justifyContent: 'center' }}>
+                  <Text style={{ fontSize: 16, fontWeight: '700', color: colors.primary }}>Ver todos</Text>
+                </Pressable>
+              </View>
+              {ofDay.length === 0 ? (
+                <Text style={{ fontSize: 16, lineHeight: 23, color: colors.muted }}>Nada marcado neste dia.</Text>
+              ) : (
+                ofDay.map((a) => <ApptCard key={a.id} a={a} {...cardActions(a)} />)
+              )}
+            </>
+          ) : (
+          <>
           <Text style={{ fontSize: 22, fontWeight: '800', color: colors.text, marginTop: 4 }}>Próximos</Text>
           {remote.status === 'loading' ? (
             <>
@@ -191,6 +243,8 @@ export default function Agenda() {
                   />
                 ))}
             </>
+          )}
+          </>
           )}
         </View>
       </ScrollView>
