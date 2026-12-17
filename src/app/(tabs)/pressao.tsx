@@ -3,13 +3,14 @@ import { Alert, Pressable, RefreshControl, ScrollView, Share, Text, TextInput, V
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { CachedNote, LoadError, SkeletonCard } from '../../components/feedback';
 import { PressureChart } from '../../components/PressureChart';
-import { Button, colors } from '../../components/ui';
+import { Button, colors, elevated } from '../../components/ui';
 import { useAuth } from '../../lib/auth';
 import { clinic } from '../../lib/clinic';
 import { classifyPressure, isPlausibleReading } from '../../lib/pressure';
 import { newId, useQueue, writeOrQueue } from '../../lib/offlineQueue';
 import { supabase, type PressureReading } from '../../lib/supabase';
 import { must, useLoad } from '../../lib/useLoad';
+import { buzz } from '../../components/toast';
 
 const HERO = '#9E1B2D';
 const DAY = 24 * 60 * 60 * 1000;
@@ -126,6 +127,7 @@ export default function Pressao() {
     setSymptoms([]);
     setNote('');
     load();
+    buzz(category.urgent || worrying ? 'error' : 'success');
     if (category.urgent || worrying) {
       Alert.alert(
         category.urgent ? 'Pressão muito alta' : 'Atenção aos sintomas',
@@ -219,7 +221,7 @@ export default function Pressao() {
         <View style={card}>
           <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
             <Label text="Nova medição" />
-            <Pressable onPress={() => setShowTips((v) => !v)} hitSlop={8}>
+            <Pressable accessibilityRole="button" onPress={() => setShowTips((v) => !v)} hitSlop={8}>
               <Text style={{ fontSize: 15, fontWeight: '700', color: colors.primary }}>{showTips ? 'Fechar dicas' : 'Como medir?'}</Text>
             </Pressable>
           </View>
@@ -326,7 +328,7 @@ export default function Pressao() {
 
         {/* Legend */}
         <View style={card}>
-          <Pressable onPress={() => setShowLegend((v) => !v)} style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+          <Pressable accessibilityRole="button" onPress={() => setShowLegend((v) => !v)} style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
             <Label text="Entenda a classificação" />
             <Text style={{ fontSize: 22, color: colors.muted }}>{showLegend ? '−' : '+'}</Text>
           </Pressable>
@@ -367,7 +369,7 @@ export default function Pressao() {
                 {items.map((r, i) => {
                   const c = classifyPressure(r.systolic, r.diastolic);
                   return (
-                    <Pressable
+                    <Pressable accessibilityRole="button"
                       key={r.id}
                       onLongPress={() => confirmDelete(r)}
                       delayLongPress={400}
@@ -404,17 +406,7 @@ export default function Pressao() {
   );
 }
 
-const card = {
-  backgroundColor: '#fff',
-  borderRadius: 20,
-  padding: 20,
-  gap: 14,
-  shadowColor: '#3B0A12',
-  shadowOpacity: 0.08,
-  shadowRadius: 16,
-  shadowOffset: { width: 0, height: 6 },
-  elevation: 3,
-} as const;
+const card = elevated(20, 20, 14);
 
 function Label({ text }: { text: string }) {
   return <Text style={{ fontSize: 14, fontWeight: '800', color: colors.muted, letterSpacing: 0.6, textTransform: 'uppercase' }}>{text}</Text>;

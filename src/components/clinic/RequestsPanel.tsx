@@ -3,7 +3,7 @@ import { Linking, Pressable, Text, TextInput, View } from 'react-native';
 import { REQUEST_KIND_LABEL, REQUEST_STATUS } from '../../lib/clinicDocs';
 import { supabase, type PatientRequest } from '../../lib/supabase';
 import { LoadError, SkeletonCard } from '../feedback';
-import { colors } from '../ui';
+import { colors, elevated } from '../ui';
 
 const FILTERS: { key: 'abertos' | 'concluido'; label: string }[] = [
   { key: 'abertos', label: 'Em aberto' },
@@ -47,7 +47,7 @@ export function RequestsPanel({ onCount }: { onCount?: (open: number) => void })
     <View style={{ gap: 12 }}>
       <View style={{ flexDirection: 'row', gap: 8 }}>
         {FILTERS.map((f) => (
-          <Pressable
+          <Pressable accessibilityRole="button"
             key={f.key}
             onPress={() => setFilter(f.key)}
             style={{ paddingHorizontal: 14, minHeight: 40, justifyContent: 'center', borderRadius: 999, backgroundColor: filter === f.key ? colors.text : '#fff', borderWidth: 1, borderColor: filter === f.key ? colors.text : colors.border }}
@@ -105,21 +105,11 @@ export function RequestsPanel({ onCount }: { onCount?: (open: number) => void })
   );
 }
 
-const card = {
-  backgroundColor: '#fff',
-  borderRadius: 18,
-  padding: 16,
-  gap: 8,
-  shadowColor: '#3B0A12',
-  shadowOpacity: 0.08,
-  shadowRadius: 16,
-  shadowOffset: { width: 0, height: 6 },
-  elevation: 3,
-} as const;
+const card = elevated(18, 16, 8);
 
 function Small({ text, onPress, strong, disabled }: { text: string; onPress: () => void; strong?: boolean; disabled?: boolean }) {
   return (
-    <Pressable
+    <Pressable accessibilityRole="button"
       onPress={onPress}
       disabled={disabled}
       style={({ pressed }) => ({

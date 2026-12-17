@@ -3,12 +3,13 @@ import { Alert, Pressable, RefreshControl, ScrollView, Text, View } from 'react-
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { CachedNote, LoadError, SkeletonCard } from '../../components/feedback';
 import { MedForm, type MedDraft } from '../../components/MedForm';
-import { Button, colors } from '../../components/ui';
+import { Button, colors, elevated } from '../../components/ui';
 import { useAuth } from '../../lib/auth';
 import { syncReminders } from '../../lib/reminders';
 import { newId, useQueue, writeOrQueue } from '../../lib/offlineQueue';
 import { supabase, type Medication, type MedicationLog } from '../../lib/supabase';
 import { must, useLoad } from '../../lib/useLoad';
+import { toast } from '../../components/toast';
 
 const HERO = '#9E1B2D';
 const GREEN = '#2E7D4F';
@@ -118,6 +119,7 @@ export default function Remedios() {
     }
     await load();
     setPending(null);
+    toast(d.log ? 'Dose desmarcada' : `${d.med.name}: dose registrada`, d.log ? 'info' : 'success');
   }
 
   async function saveMed(draft: MedDraft): Promise<string | null> {
@@ -126,9 +128,11 @@ export default function Remedios() {
       ? await supabase.from('medications').update(draft).eq('id', editing.id)
       : await supabase.from('medications').insert({ ...draft, user_id: session.user.id });
     if (error) return 'Não foi possível salvar. Verifique a internet e tente de novo.';
+    const wasEditing = !!editing;
     setFormOpen(false);
     setEditing(null);
     await load();
+    toast(wasEditing ? 'Remédio atualizado' : 'Remédio adicionado e lembretes ativados');
     return null;
   }
 
@@ -414,17 +418,7 @@ export default function Remedios() {
   );
 }
 
-const card = {
-  backgroundColor: '#fff',
-  borderRadius: 20,
-  padding: 20,
-  gap: 14,
-  shadowColor: '#3B0A12',
-  shadowOpacity: 0.08,
-  shadowRadius: 16,
-  shadowOffset: { width: 0, height: 6 },
-  elevation: 3,
-} as const;
+const card = elevated(20, 20, 14);
 
 function Label({ text }: { text: string }) {
   return <Text style={{ fontSize: 14, fontWeight: '800', color: colors.muted, letterSpacing: 0.6, textTransform: 'uppercase' }}>{text}</Text>;

@@ -2,7 +2,7 @@ import { router } from 'expo-router';
 import { useState } from 'react';
 import { Linking, Pressable, ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Button, colors } from '../components/ui';
+import { Button, colors, elevated } from '../components/ui';
 import { clinic } from '../lib/clinic';
 import { GUIDANCE, GUIDANCE_REVIEWED } from '../lib/guidance';
 
@@ -15,7 +15,7 @@ export default function Orientacoes() {
   return (
     <ScrollView style={{ flex: 1, backgroundColor: colors.bg }} contentContainerStyle={{ paddingBottom: insets.bottom + 40 }}>
       <View style={{ backgroundColor: HERO, paddingTop: insets.top + 12, paddingHorizontal: 24, paddingBottom: 88 }}>
-        <Pressable onPress={() => router.back()} hitSlop={12} style={{ alignSelf: 'flex-start', paddingVertical: 8 }}>
+        <Pressable accessibilityRole="button" onPress={() => router.back()} hitSlop={12} style={{ alignSelf: 'flex-start', paddingVertical: 8 }}>
           <Text style={{ fontSize: 17, fontWeight: '700', color: '#fff' }}>‹ Voltar</Text>
         </Pressable>
         <Text style={{ marginTop: 6, fontSize: 30, fontWeight: '800', color: '#fff', letterSpacing: -0.5 }}>Orientações</Text>
@@ -67,14 +67,4 @@ export default function Orientacoes() {
   );
 }
 
-const card = {
-  backgroundColor: '#fff',
-  borderRadius: 20,
-  padding: 18,
-  gap: 14,
-  shadowColor: '#3B0A12',
-  shadowOpacity: 0.08,
-  shadowRadius: 16,
-  shadowOffset: { width: 0, height: 6 },
-  elevation: 3,
-} as const;
+const card = elevated(20, 18, 14);

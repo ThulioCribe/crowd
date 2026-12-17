@@ -212,7 +212,7 @@ export function PressureChart({ readings }: { readings: PressureReading[] }) {
               )}
             </Svg>
             {/* Empty overlay so locationX is always measured from the chart's left edge. */}
-            <Pressable
+            <Pressable accessibilityRole="button"
               style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }}
               onPress={(e) => {
                 const pageX = e.nativeEvent.pageX;

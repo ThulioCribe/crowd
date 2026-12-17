@@ -5,7 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { CarePlanEditor } from '../../components/clinic/CarePlanEditor';
 import { DocumentsPanel } from '../../components/clinic/DocumentsPanel';
 import { PressureChart } from '../../components/PressureChart';
-import { colors } from '../../components/ui';
+import { colors, elevated } from '../../components/ui';
 import { adherence, localDate } from '../../lib/adherence';
 import { logAccess } from '../../lib/accessLog';
 import { buildAlerts } from '../../lib/doctor';
@@ -84,7 +84,7 @@ export default function Paciente() {
   if (!profile) {
     return (
       <View style={{ flex: 1, padding: 24, paddingTop: insets.top + 24, backgroundColor: colors.bg, gap: 12 }}>
-        <Pressable onPress={() => router.back()}>
+        <Pressable accessibilityRole="button" onPress={() => router.back()}>
           <Text style={{ fontSize: 17, fontWeight: '700', color: colors.primary }}>‹ Voltar</Text>
         </Pressable>
         <Text style={{ fontSize: 18, color: colors.text }}>Paciente não encontrado ou sem autorização de compartilhamento.</Text>
@@ -105,7 +105,7 @@ export default function Paciente() {
   return (
     <ScrollView style={{ flex: 1, backgroundColor: colors.bg }} contentContainerStyle={{ paddingBottom: insets.bottom + 40 }}>
       <View style={{ backgroundColor: HERO, paddingTop: insets.top + 12, paddingHorizontal: 24, paddingBottom: 84 }}>
-        <Pressable onPress={() => router.back()} hitSlop={12} style={{ alignSelf: 'flex-start', paddingVertical: 8 }}>
+        <Pressable accessibilityRole="button" onPress={() => router.back()} hitSlop={12} style={{ alignSelf: 'flex-start', paddingVertical: 8 }}>
           <Text style={{ fontSize: 17, fontWeight: '700', color: '#fff' }}>‹ Pacientes</Text>
         </Pressable>
         <Text style={{ marginTop: 6, fontSize: 28, fontWeight: '800', color: '#fff', letterSpacing: -0.5 }}>{profile.full_name || profile.email}</Text>
@@ -265,17 +265,7 @@ export default function Paciente() {
   );
 }
 
-const card = {
-  backgroundColor: '#fff',
-  borderRadius: 18,
-  padding: 16,
-  gap: 10,
-  shadowColor: '#3B0A12',
-  shadowOpacity: 0.08,
-  shadowRadius: 16,
-  shadowOffset: { width: 0, height: 6 },
-  elevation: 3,
-} as const;
+const card = elevated(18, 16, 10);
 
 function Label({ text }: { text: string }) {
   return <Text style={{ fontSize: 13, fontWeight: '800', color: colors.muted, letterSpacing: 0.6, textTransform: 'uppercase' }}>{text}</Text>;
@@ -294,7 +284,7 @@ function Stat({ value, label }: { value: string; label: string }) {
 
 function Action({ text, onPress }: { text: string; onPress: () => void }) {
   return (
-    <Pressable
+    <Pressable accessibilityRole="button"
       onPress={onPress}
       style={({ pressed }) => ({ flex: 1, minHeight: 46, borderRadius: 12, borderWidth: 1.5, borderColor: colors.border, alignItems: 'center', justifyContent: 'center', backgroundColor: pressed ? '#F7F3F2' : '#fff' })}
     >

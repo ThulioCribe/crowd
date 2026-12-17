@@ -143,7 +143,7 @@ export function MedForm({
             {suggestions.length > 0 && (
               <View style={{ backgroundColor: '#fff', borderRadius: 14, borderWidth: 1, borderColor: colors.border, overflow: 'hidden' }}>
                 {suggestions.map((m, i) => (
-                  <Pressable
+                  <Pressable accessibilityRole="button"
                     key={m.name}
                     onPress={() => setName(m.name)}
                     style={({ pressed }) => ({
@@ -200,7 +200,7 @@ export function MedForm({
               {FREQUENCIES.map((f) => {
                 const on = f.times.length === times.length && f.times.every((t) => times.includes(t));
                 return (
-                  <Pressable
+                  <Pressable accessibilityRole="button"
                     key={f.label}
                     onPress={() => setTimes([...f.times].sort())}
                     style={{
@@ -236,7 +236,7 @@ export function MedForm({
                 onSubmitEditing={addCustom}
                 style={[input, { flex: 1, minWidth: 0 }]}
               />
-              <Pressable
+              <Pressable accessibilityRole="button"
                 onPress={addCustom}
                 style={{ paddingHorizontal: 18, borderRadius: 14, backgroundColor: '#FBE9EB', justifyContent: 'center' }}
               >

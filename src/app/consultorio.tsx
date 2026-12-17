@@ -1,14 +1,15 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import { KeyboardAvoidingView, Platform, Pressable, RefreshControl, ScrollView, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { CachedNote, LoadError, SkeletonCard } from '../components/feedback';
-import { Button, colors } from '../components/ui';
+import { Button, colors, elevated } from '../components/ui';
 import { useAuth } from '../lib/auth';
 import { clinic } from '../lib/clinic';
 import { activeNotices, DOC_KIND_LABEL, openDocument, REQUEST_KIND_LABEL, REQUEST_STATUS } from '../lib/clinicDocs';
 import { supabase, type CarePlan, type ClinicDocument, type ClinicNotice, type PatientRequest } from '../lib/supabase';
-import { must, useLoad } from '../lib/useLoad';
+import { must, useLoad, usePullRefresh } from '../lib/useLoad';
+import { buzz } from '../components/toast';
 
 const HERO = '#9E1B2D';
 
@@ -50,16 +51,19 @@ export default function Consultorio() {
     });
     setBusy(false);
     if (error) return setMessage({ kind: 'error', text: 'Não foi possível enviar. Verifique a internet e tente de novo.' });
+    buzz();
     setKind(null);
     setText('');
     setMessage({ kind: 'info', text: 'Pedido enviado ao consultório. A resposta aparece aqui embaixo.' });
     remote.reload();
   }
 
+  const pull = usePullRefresh(remote.reload);
   return (
-    <ScrollView style={{ flex: 1, backgroundColor: colors.bg }} keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingBottom: insets.bottom + 40 }}>
+    <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1, backgroundColor: colors.bg }}>
+    <ScrollView refreshControl={<RefreshControl refreshing={pull.refreshing} onRefresh={pull.onRefresh} tintColor="#fff" colors={[colors.primary]} />} style={{ flex: 1, backgroundColor: colors.bg }} keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingBottom: insets.bottom + 40 }}>
       <View style={{ backgroundColor: HERO, paddingTop: insets.top + 12, paddingHorizontal: 24, paddingBottom: 84 }}>
-        <Pressable onPress={() => router.back()} hitSlop={12} style={{ alignSelf: 'flex-start', paddingVertical: 8 }}>
+        <Pressable accessibilityRole="button" onPress={() => router.back()} hitSlop={12} style={{ alignSelf: 'flex-start', paddingVertical: 8 }}>
           <Text style={{ fontSize: 17, fontWeight: '700', color: '#fff' }}>‹ Voltar</Text>
         </Pressable>
         <Text style={{ marginTop: 6, fontSize: 30, fontWeight: '800', color: '#fff', letterSpacing: -0.5 }}>Meu consultório</Text>
@@ -156,7 +160,7 @@ export default function Consultorio() {
               <Label text="Pedir ao consultório" />
               <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
                 {(Object.keys(REQUEST_KIND_LABEL) as PatientRequest['kind'][]).map((k) => (
-                  <Pressable
+                  <Pressable accessibilityRole="button"
                     key={k}
                     onPress={() => setKind(k)}
                     style={{ paddingHorizontal: 14, minHeight: 44, justifyContent: 'center', borderRadius: 999, borderWidth: 1.5, borderColor: kind === k ? colors.primary : colors.border, backgroundColor: kind === k ? colors.primary : '#fff' }}
@@ -215,20 +219,11 @@ export default function Consultorio() {
         )}
       </View>
     </ScrollView>
+    </KeyboardAvoidingView>
   );
 }
 
-const card = {
-  backgroundColor: '#fff',
-  borderRadius: 20,
-  padding: 20,
-  gap: 12,
-  shadowColor: '#3B0A12',
-  shadowOpacity: 0.08,
-  shadowRadius: 16,
-  shadowOffset: { width: 0, height: 6 },
-  elevation: 3,
-} as const;
+const card = elevated(20, 20, 12);
 
 function Label({ text }: { text: string }) {
   return <Text style={{ fontSize: 14, fontWeight: '800', color: colors.muted, letterSpacing: 0.6, textTransform: 'uppercase' }}>{text}</Text>;

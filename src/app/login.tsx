@@ -12,7 +12,7 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path, Polyline, Rect } from 'react-native-svg';
-import { Button, colors } from '../components/ui';
+import { Button, colors, elevated } from '../components/ui';
 import { clinic } from '../lib/clinic';
 import { TERMS_VERSION } from '../lib/legal';
 import { isSupabaseConfigured, supabase } from '../lib/supabase';
@@ -245,16 +245,7 @@ export default function Login() {
   );
 }
 
-const card = {
-  backgroundColor: '#fff',
-  borderRadius: 20,
-  padding: 20,
-  shadowColor: '#3B0A12',
-  shadowOpacity: 0.08,
-  shadowRadius: 16,
-  shadowOffset: { width: 0, height: 6 },
-  elevation: 3,
-} as const;
+const card = elevated(20, 20);
 
 function Input({ label, trailing, ...props }: TextInputProps & { label: string; trailing?: ReactNode }) {
   const [focused, setFocused] = useState(false);

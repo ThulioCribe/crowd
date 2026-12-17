@@ -70,3 +70,17 @@ export function must<T>(res: { data: T | null; error: { message: string } | null
   if (res.error) throw res.error;
   return (res.data ?? ([] as unknown)) as T;
 }
+
+/** State for pull-to-refresh: shows the spinner while `reload` runs. */
+export function usePullRefresh(reload: () => Promise<unknown>) {
+  const [refreshing, setRefreshing] = useState(false);
+  const onRefresh = useCallback(async () => {
+    setRefreshing(true);
+    try {
+      await reload();
+    } finally {
+      setRefreshing(false);
+    }
+  }, [reload]);
+  return { refreshing, onRefresh };
+}

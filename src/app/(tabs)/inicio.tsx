@@ -5,7 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AppMenu, MenuButton } from '../../components/AppMenu';
 import { CachedNote, LoadError, SkeletonCard } from '../../components/feedback';
 import { PillIcon, PulseIcon } from '../../components/icons';
-import { Button, colors } from '../../components/ui';
+import { Button, colors, elevated } from '../../components/ui';
 import { useAuth } from '../../lib/auth';
 import { setSharing, useProfileAccess } from '../../lib/role';
 import { clinic } from '../../lib/clinic';
@@ -234,7 +234,7 @@ export default function Inicio() {
         <View style={card}>
           <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
             <SectionLabel icon={<PillIcon color={colors.primary} size={20} />} text="Remédios de hoje" />
-            <Pressable onPress={() => router.push('/remedios')} hitSlop={8}>
+            <Pressable accessibilityRole="button" onPress={() => router.push('/remedios')} hitSlop={8}>
               <Text style={{ fontSize: 15, fontWeight: '700', color: colors.primary }}>Ver todos</Text>
             </Pressable>
           </View>
@@ -337,17 +337,7 @@ export default function Inicio() {
   );
 }
 
-const card = {
-  backgroundColor: '#fff',
-  borderRadius: 20,
-  padding: 20,
-  gap: 14,
-  shadowColor: '#3B0A12',
-  shadowOpacity: 0.08,
-  shadowRadius: 16,
-  shadowOffset: { width: 0, height: 6 },
-  elevation: 3,
-} as const;
+const card = elevated(20, 20, 14);
 
 function SectionLabel({ icon, text }: { icon: ReactNode; text: string }) {
   return (

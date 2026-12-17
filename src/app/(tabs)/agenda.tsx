@@ -4,11 +4,12 @@ import DateTimePicker, { type DateTimePickerEvent } from '@react-native-communit
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { CachedNote, LoadError, SkeletonCard } from '../../components/feedback';
 import { dayKey, MonthCalendar } from '../../components/MonthCalendar';
-import { Button, colors } from '../../components/ui';
+import { Button, colors, elevated } from '../../components/ui';
 import { useAuth } from '../../lib/auth';
 import { syncAppointmentReminders } from '../../lib/reminders';
 import { supabase, type Appointment } from '../../lib/supabase';
 import { must, useLoad } from '../../lib/useLoad';
+import { toast } from '../../components/toast';
 
 const HERO = '#9E1B2D';
 const GREEN = '#2E7D4F';
@@ -112,7 +113,9 @@ export default function Agenda() {
 
   async function saveAttendance(a: Appointment, value: Appointment['attendance']) {
     const { error } = await supabase.from('appointments').update({ attendance: value ?? null }).eq('id', a.id);
-    if (error) Alert.alert('Não foi possível enviar', 'Verifique a internet e tente de novo.');
+    if (error) toast('Não foi possível enviar. Verifique a internet.', 'error');
+    else if (value === 'confirmed') toast('Presença confirmada');
+    else if (value === 'cancel_requested') toast('Consultório avisado', 'info');
     load(false);
   }
 
@@ -125,7 +128,9 @@ export default function Agenda() {
   }
 
   async function markDone(a: Appointment) {
-    await supabase.from('appointments').update({ done: !a.done }).eq('id', a.id);
+    const { error } = await supabase.from('appointments').update({ done: !a.done }).eq('id', a.id);
+    if (error) return toast('Não foi possível salvar. Verifique a internet.', 'error');
+    toast(a.done ? 'Marcado como pendente' : 'Marcado como realizado', a.done ? 'info' : 'success');
     load(false);
   }
 
@@ -136,7 +141,9 @@ export default function Agenda() {
         text: 'Excluir',
         style: 'destructive',
         onPress: async () => {
-          await supabase.from('appointments').delete().eq('id', a.id);
+          const { error } = await supabase.from('appointments').delete().eq('id', a.id);
+          if (error) return toast('Não foi possível excluir. Verifique a internet.', 'error');
+          toast('Excluído', 'info');
           load(false);
         },
       },
@@ -149,9 +156,11 @@ export default function Agenda() {
       ? await supabase.from('appointments').update(draft).eq('id', editing.id)
       : await supabase.from('appointments').insert({ ...draft, user_id: session.user.id });
     if (error) return 'Não foi possível salvar. Verifique a internet e tente de novo.';
+    const wasEditing = !!editing;
     setFormOpen(false);
     setEditing(null);
     await load(false);
+    toast(wasEditing ? 'Alterações salvas' : 'Agendado. Você será lembrado antes');
     return null;
   }
 
@@ -230,7 +239,7 @@ export default function Agenda() {
 
           {past.length > 0 && (
             <>
-              <Pressable onPress={() => setShowPast((v) => !v)} style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 8 }}>
+              <Pressable accessibilityRole="button" onPress={() => setShowPast((v) => !v)} style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 8 }}>
                 <Text style={{ fontSize: 18, fontWeight: '800', color: colors.muted }}>Anteriores ({past.length})</Text>
                 <Text style={{ fontSize: 16, fontWeight: '700', color: colors.primary }}>{showPast ? 'Esconder' : 'Mostrar'}</Text>
               </Pressable>
@@ -371,7 +380,7 @@ function Attendance({ a, onAttend }: { a: Appointment; onAttend: (v: Appointment
 
 function Small({ text, onPress, color }: { text: string; onPress: () => void; color?: string }) {
   return (
-    <Pressable
+    <Pressable accessibilityRole="button"
       onPress={onPress}
       style={({ pressed }) => ({
         flex: 1,
@@ -468,7 +477,7 @@ function ApptForm({
     <Modal visible={visible} animationType="slide" presentationStyle="pageSheet" onRequestClose={onClose}>
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1, backgroundColor: colors.bg }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 20, paddingTop: Platform.OS === 'ios' ? 18 : insets.top + 12, paddingBottom: 12 }}>
-          <Pressable
+          <Pressable accessibilityRole="button"
             onPress={onClose}
             hitSlop={10}
             style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 4, minHeight: 44, paddingHorizontal: 14, borderRadius: 12, backgroundColor: pressed ? '#F3C5C9' : '#FBE9EB' })}
@@ -483,7 +492,7 @@ function ApptForm({
         <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 20, paddingBottom: insets.bottom + 32, gap: 18 }}>
           <View style={{ flexDirection: 'row', backgroundColor: '#F1ECEA', borderRadius: 14, padding: 4 }}>
             {(['consulta', 'exame'] as const).map((k) => (
-              <Pressable
+              <Pressable accessibilityRole="button"
                 key={k}
                 onPress={() => setKind(k)}
                 style={{ flex: 1, minHeight: 46, borderRadius: 11, alignItems: 'center', justifyContent: 'center', backgroundColor: kind === k ? '#fff' : 'transparent' }}
@@ -532,7 +541,7 @@ function ApptForm({
               />
             )}
             {picker && Platform.OS === 'ios' && (
-              <Pressable onPress={() => setPicker(null)} style={{ alignSelf: 'flex-end', paddingVertical: 6, paddingHorizontal: 4 }}>
+              <Pressable accessibilityRole="button" onPress={() => setPicker(null)} style={{ alignSelf: 'flex-end', paddingVertical: 6, paddingHorizontal: 4 }}>
                 <Text style={{ fontSize: 16, fontWeight: '700', color: colors.primary }}>OK</Text>
               </Pressable>
             )}
@@ -565,17 +574,7 @@ function ApptForm({
   );
 }
 
-const card = {
-  backgroundColor: '#fff',
-  borderRadius: 20,
-  padding: 18,
-  gap: 14,
-  shadowColor: '#3B0A12',
-  shadowOpacity: 0.08,
-  shadowRadius: 16,
-  shadowOffset: { width: 0, height: 6 },
-  elevation: 3,
-} as const;
+const card = elevated(20, 18, 14);
 
 function Field({ label, style, ...props }: ComponentProps<typeof TextInput> & { label: string }) {
   return (
@@ -595,7 +594,7 @@ function Field({ label, style, ...props }: ComponentProps<typeof TextInput> & { 
 
 function Chip({ text, on, onPress }: { text: string; on: boolean; onPress: () => void }) {
   return (
-    <Pressable
+    <Pressable accessibilityRole="button"
       onPress={onPress}
       style={{
         paddingHorizontal: 14,

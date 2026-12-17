@@ -2,7 +2,7 @@ import { router } from 'expo-router';
 import { useState, type ComponentProps } from 'react';
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Button, colors } from '../components/ui';
+import { Button, colors, elevated } from '../components/ui';
 import { supabase } from '../lib/supabase';
 
 // Password recovery by e-mailed code (no deep link needed, works in Expo Go
@@ -127,7 +127,7 @@ export default function RecuperarSenha() {
               <Input label="Nova senha" value={password} onChangeText={setPassword} secureTextEntry autoComplete="new-password" placeholder="Mínimo de 6 caracteres" />
               <Input label="Repita a nova senha" value={confirm} onChangeText={setConfirm} secureTextEntry autoComplete="new-password" onSubmitEditing={savePassword} />
               <Button title="Salvar nova senha" onPress={savePassword} loading={busy} />
-              <Pressable onPress={sendCode} disabled={busy} hitSlop={8} style={{ alignSelf: 'center', paddingVertical: 4 }}>
+              <Pressable accessibilityRole="button" onPress={sendCode} disabled={busy} hitSlop={8} style={{ alignSelf: 'center', paddingVertical: 4 }}>
                 <Text style={{ fontSize: 16, fontWeight: '600', color: colors.primary }}>Não recebeu? Enviar de novo</Text>
               </Pressable>
             </>
@@ -142,17 +142,7 @@ export default function RecuperarSenha() {
   );
 }
 
-const card = {
-  backgroundColor: '#fff',
-  borderRadius: 20,
-  padding: 20,
-  gap: 16,
-  shadowColor: '#3B0A12',
-  shadowOpacity: 0.08,
-  shadowRadius: 16,
-  shadowOffset: { width: 0, height: 6 },
-  elevation: 3,
-} as const;
+const card = elevated(20, 20, 16);
 
 function Input({ label, big, ...props }: ComponentProps<typeof TextInput> & { label: string; big?: boolean }) {
   const [focused, setFocused] = useState(false);

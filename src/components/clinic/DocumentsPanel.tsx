@@ -80,7 +80,7 @@ export function DocumentsPanel({ patientId }: { patientId: string }) {
     <View style={{ gap: 10 }}>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
         {KINDS.map((k) => (
-          <Pressable
+          <Pressable accessibilityRole="button"
             key={k}
             onPress={() => setKind(k)}
             style={{ paddingHorizontal: 12, minHeight: 38, justifyContent: 'center', borderRadius: 999, borderWidth: 1.5, borderColor: kind === k ? colors.primary : colors.border, backgroundColor: kind === k ? '#FBE9EB' : '#fff' }}
@@ -110,10 +110,10 @@ export function DocumentsPanel({ patientId }: { patientId: string }) {
               {DOC_KIND_LABEL[d.kind]} · {new Date(d.created_at).toLocaleDateString('pt-BR')}
             </Text>
           </View>
-          <Pressable onPress={() => { logAccess(patientId, 'abriu_documento'); openDocument(d); }} hitSlop={8}>
+          <Pressable accessibilityRole="button" onPress={() => { logAccess(patientId, 'abriu_documento'); openDocument(d); }} hitSlop={8}>
             <Text style={{ fontSize: 14, fontWeight: '700', color: colors.primary }}>Abrir</Text>
           </Pressable>
-          <Pressable onPress={() => remove(d)} hitSlop={8}>
+          <Pressable accessibilityRole="button" onPress={() => remove(d)} hitSlop={8}>
             <Text style={{ fontSize: 14, fontWeight: '700', color: colors.danger }}>Remover</Text>
           </Pressable>
         </View>

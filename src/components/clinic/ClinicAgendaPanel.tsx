@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Linking, Pressable, Text, View } from 'react-native';
 import { supabase } from '../../lib/supabase';
 import { LoadError, SkeletonCard } from '../feedback';
-import { colors } from '../ui';
+import { colors, elevated } from '../ui';
 
 type Row = {
   id: string;
@@ -110,7 +110,7 @@ function Count({ n, label, color }: { n: number; label: string; color: string })
 
 function Small({ text, onPress }: { text: string; onPress: () => void }) {
   return (
-    <Pressable
+    <Pressable accessibilityRole="button"
       onPress={onPress}
       style={({ pressed }) => ({ flex: 1, minHeight: 44, borderRadius: 12, borderWidth: 1.5, borderColor: colors.border, alignItems: 'center', justifyContent: 'center', backgroundColor: pressed ? '#F7F3F2' : '#fff' })}
     >
@@ -119,14 +119,4 @@ function Small({ text, onPress }: { text: string; onPress: () => void }) {
   );
 }
 
-const card = {
-  backgroundColor: '#fff',
-  borderRadius: 16,
-  padding: 14,
-  gap: 10,
-  shadowColor: '#3B0A12',
-  shadowOpacity: 0.06,
-  shadowRadius: 12,
-  shadowOffset: { width: 0, height: 4 },
-  elevation: 2,
-} as const;
+const card = elevated(16, 14, 10);

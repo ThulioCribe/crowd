@@ -3,7 +3,7 @@ import { Alert, Pressable, Text, TextInput, View } from 'react-native';
 import { activeNotices } from '../../lib/clinicDocs';
 import { supabase, type ClinicNotice } from '../../lib/supabase';
 import { LoadError, SkeletonCard } from '../feedback';
-import { Button, colors } from '../ui';
+import { Button, colors, elevated } from '../ui';
 
 const pad = (n: number) => String(n).padStart(2, '0');
 const maskDate = (v: string) => {
@@ -98,7 +98,7 @@ export function NoticesPanel() {
             <View key={n.id} style={[card, !isActive && { opacity: 0.55 }]}>
               <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 8 }}>
                 <Text style={{ flex: 1, fontSize: 17, fontWeight: '800', color: colors.text }}>{n.title}</Text>
-                <Pressable onPress={() => remove(n)} hitSlop={8}>
+                <Pressable accessibilityRole="button" onPress={() => remove(n)} hitSlop={8}>
                   <Text style={{ fontSize: 15, fontWeight: '700', color: colors.danger }}>Remover</Text>
                 </Pressable>
               </View>
@@ -116,17 +116,7 @@ export function NoticesPanel() {
   );
 }
 
-const card = {
-  backgroundColor: '#fff',
-  borderRadius: 18,
-  padding: 16,
-  gap: 10,
-  shadowColor: '#3B0A12',
-  shadowOpacity: 0.08,
-  shadowRadius: 16,
-  shadowOffset: { width: 0, height: 6 },
-  elevation: 3,
-} as const;
+const card = elevated(18, 16, 10);
 
 const input = {
   minHeight: 52,

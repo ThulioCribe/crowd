@@ -5,6 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Button, colors } from '../components/ui';
 import { useAuth } from '../lib/auth';
 import { supabase } from '../lib/supabase';
+import { buzz } from '../components/toast';
 
 type Profile = {
   full_name: string;
@@ -145,6 +146,7 @@ export default function Perfil() {
       setMessage({ kind: 'error', text: 'Não foi possível salvar. Verifique a internet e tente de novo.' });
       return;
     }
+    buzz();
     setMessage({ kind: 'info', text: 'Dados salvos.' });
   }
 

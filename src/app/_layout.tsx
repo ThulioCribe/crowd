@@ -4,6 +4,7 @@ import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
 import { AppState, Pressable, Text, View } from 'react-native';
 import { ConnectionBanner } from '../components/feedback';
+import { ToastHost } from '../components/toast';
 import { colors } from '../components/ui';
 import { AuthProvider, useAuth } from '../lib/auth';
 import { useOnline } from '../lib/net';
@@ -83,6 +84,7 @@ export default function RootLayout() {
           <Stack.Screen name="(tabs)" />
         </Stack>
         <ConnectionBanner />
+        <ToastHost />
       </View>
     </AuthProvider>
   );

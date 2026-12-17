@@ -1,13 +1,14 @@
 import { router } from 'expo-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Alert, Pressable, ScrollView, Text, TextInput, View, type LayoutChangeEvent } from 'react-native';
+import { Alert, KeyboardAvoidingView, Platform, Pressable, RefreshControl, ScrollView, Text, TextInput, View, type LayoutChangeEvent } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Circle, Line, Polyline, Text as SvgText } from 'react-native-svg';
 import { CachedNote, LoadError, SkeletonCard } from '../components/feedback';
-import { Button, colors } from '../components/ui';
+import { Button, colors, elevated } from '../components/ui';
 import { useAuth } from '../lib/auth';
 import { supabase, type HealthLog } from '../lib/supabase';
-import { must, useLoad } from '../lib/useLoad';
+import { must, useLoad, usePullRefresh } from '../lib/useLoad';
+import { buzz } from '../components/toast';
 
 const HERO = '#9E1B2D';
 const DAY = 86400000;
@@ -99,6 +100,7 @@ export default function Diario() {
       return;
     }
     await load();
+    buzz(symptoms.some((s) => URGENT.includes(s)) ? 'error' : 'success');
 
     if (symptoms.some((s) => URGENT.includes(s))) {
       Alert.alert(
@@ -133,10 +135,12 @@ export default function Diario() {
     [logs],
   );
 
+  const pull = usePullRefresh(load);
   return (
-    <ScrollView style={{ flex: 1, backgroundColor: colors.bg }} keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingBottom: insets.bottom + 40 }}>
+    <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1, backgroundColor: colors.bg }}>
+    <ScrollView refreshControl={<RefreshControl refreshing={pull.refreshing} onRefresh={pull.onRefresh} tintColor="#fff" colors={[colors.primary]} />} style={{ flex: 1, backgroundColor: colors.bg }} keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingBottom: insets.bottom + 40 }}>
       <View style={{ backgroundColor: HERO, paddingTop: insets.top + 12, paddingHorizontal: 24, paddingBottom: 88 }}>
-        <Pressable onPress={() => router.back()} hitSlop={12} style={{ alignSelf: 'flex-start', paddingVertical: 8 }}>
+        <Pressable accessibilityRole="button" onPress={() => router.back()} hitSlop={12} style={{ alignSelf: 'flex-start', paddingVertical: 8 }}>
           <Text style={{ fontSize: 17, fontWeight: '700', color: '#fff' }}>‹ Voltar</Text>
         </Pressable>
         <Text style={{ marginTop: 6, fontSize: 30, fontWeight: '800', color: '#fff', letterSpacing: -0.5 }}>Diário de saúde</Text>
@@ -243,6 +247,7 @@ export default function Diario() {
         )}
       </View>
     </ScrollView>
+    </KeyboardAvoidingView>
   );
 }
 
@@ -287,17 +292,7 @@ function WeightChart({ points }: { points: { t: number; w: number; key: string }
   );
 }
 
-const card = {
-  backgroundColor: '#fff',
-  borderRadius: 20,
-  padding: 20,
-  gap: 14,
-  shadowColor: '#3B0A12',
-  shadowOpacity: 0.08,
-  shadowRadius: 16,
-  shadowOffset: { width: 0, height: 6 },
-  elevation: 3,
-} as const;
+const card = elevated(20, 20, 14);
 
 function Label({ text }: { text: string }) {
   return <Text style={{ fontSize: 14, fontWeight: '800', color: colors.muted, letterSpacing: 0.6, textTransform: 'uppercase' }}>{text}</Text>;

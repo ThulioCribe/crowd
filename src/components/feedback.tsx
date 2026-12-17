@@ -64,7 +64,7 @@ export function CachedNote({ at, onRetry }: { at: number; onRetry: () => void })
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: '#FFF4E0', borderRadius: 14, paddingHorizontal: 14, paddingVertical: 10 }}>
       <Text style={{ flex: 1, fontSize: 14, lineHeight: 20, color: '#6B4100', fontWeight: '600' }}>Sem conexão. Mostrando dados salvos em {when}.</Text>
-      <Pressable onPress={onRetry} hitSlop={8}>
+      <Pressable accessibilityRole="button" onPress={onRetry} hitSlop={8}>
         <Text style={{ fontSize: 14, fontWeight: '800', color: '#6B4100' }}>Atualizar</Text>
       </Pressable>
     </View>

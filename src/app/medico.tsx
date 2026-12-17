@@ -5,7 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ClinicAgendaPanel } from '../components/clinic/ClinicAgendaPanel';
 import { NoticesPanel } from '../components/clinic/NoticesPanel';
 import { RequestsPanel } from '../components/clinic/RequestsPanel';
-import { colors } from '../components/ui';
+import { colors, elevated } from '../components/ui';
 import { localDate } from '../lib/adherence';
 import { buildAlerts, type PatientSummary } from '../lib/doctor';
 import { useAuth } from '../lib/auth';
@@ -94,7 +94,7 @@ export default function Medico() {
       <View style={{ backgroundColor: HERO, paddingTop: insets.top + 20, paddingHorizontal: 24, paddingBottom: 84 }}>
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
           <Text style={{ fontSize: 13, fontWeight: '800', color: 'rgba(255,255,255,0.8)', letterSpacing: 0.8 }}>{isDoctor ? 'ÁREA DO MÉDICO' : 'ÁREA DO CONSULTÓRIO'}</Text>
-          <Pressable onPress={signOut} hitSlop={10}>
+          <Pressable accessibilityRole="button" onPress={signOut} hitSlop={10}>
             <Text style={{ fontSize: 15, fontWeight: '700', color: '#fff' }}>Sair</Text>
           </Pressable>
         </View>
@@ -229,17 +229,7 @@ export default function Medico() {
   );
 }
 
-const card = {
-  backgroundColor: '#fff',
-  borderRadius: 18,
-  padding: 16,
-  gap: 10,
-  shadowColor: '#3B0A12',
-  shadowOpacity: 0.08,
-  shadowRadius: 16,
-  shadowOffset: { width: 0, height: 6 },
-  elevation: 3,
-} as const;
+const card = elevated(18, 16, 10);
 
 function Stat({ value, label, color }: { value: number; label: string; color?: string }) {
   return (

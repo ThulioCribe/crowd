@@ -19,7 +19,34 @@ export const colors = {
   muted: '#5E5757',
   border: '#E4DEDC',
   danger: '#B3261E',
+  /** Deep red of the screen headers. */
+  hero: '#9E1B2D',
+  /** Pale red for pressed states and soft buttons. */
+  primarySoft: '#FBE9EB',
+  primaryPressed: '#F3C5C9',
+  success: '#2E7D4F',
+  successBg: '#EAF3EC',
+  warning: '#8A5300',
+  warningBg: '#FFF4E5',
+  info: '#1F5FA8',
+  infoBg: '#EAF1FB',
+  dangerBg: '#FCEBEA',
+  subtle: '#F7F3F2',
 };
+
+/** The soft shadow used by every card in the app. */
+export const shadow = {
+  shadowColor: '#3B0A12',
+  shadowOpacity: 0.08,
+  shadowRadius: 16,
+  shadowOffset: { width: 0, height: 6 },
+  elevation: 3,
+} as const;
+
+/** A white card with the app's shadow. One place to change how every card looks. */
+export function elevated(radius = 20, padding = 20, gap?: number) {
+  return { backgroundColor: '#fff', borderRadius: radius, padding, ...(gap !== undefined ? { gap } : {}), ...shadow } as const;
+}
 
 export function Screen({ children }: { children: ReactNode }) {
   return <View style={styles.screen}>{children}</View>;

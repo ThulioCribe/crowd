@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 import { ActivityIndicator, Linking, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { SvgXml } from 'react-native-svg';
-import { Button, colors } from '../components/ui';
+import { Button, colors, elevated } from '../components/ui';
 import { supabase } from '../lib/supabase';
 
 const HERO = '#9E1B2D';
@@ -108,7 +108,7 @@ export default function Verificacao() {
 
         {error && <Text style={{ fontSize: 15, lineHeight: 21, color: colors.danger, fontWeight: '600' }}>{error}</Text>}
 
-        <Pressable onPress={signOut} hitSlop={8} style={{ alignSelf: 'center', paddingVertical: 8 }}>
+        <Pressable accessibilityRole="button" onPress={signOut} hitSlop={8} style={{ alignSelf: 'center', paddingVertical: 8 }}>
           <Text style={{ fontSize: 16, fontWeight: '700', color: colors.primary }}>Sair</Text>
         </Pressable>
         <Text style={{ fontSize: 13, lineHeight: 19, color: colors.muted, textAlign: 'center' }}>
@@ -119,14 +119,4 @@ export default function Verificacao() {
   );
 }
 
-const card = {
-  backgroundColor: '#fff',
-  borderRadius: 20,
-  padding: 20,
-  gap: 12,
-  shadowColor: '#3B0A12',
-  shadowOpacity: 0.08,
-  shadowRadius: 16,
-  shadowOffset: { width: 0, height: 6 },
-  elevation: 3,
-} as const;
+const card = elevated(20, 20, 12);

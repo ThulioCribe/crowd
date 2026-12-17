@@ -68,7 +68,7 @@ export function AppMenu({
 
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
-      <Pressable style={{ flex: 1, backgroundColor: 'rgba(20,8,10,0.45)' }} onPress={onClose} accessibilityLabel="Fechar menu" />
+      <Pressable accessibilityRole="button" style={{ flex: 1, backgroundColor: 'rgba(20,8,10,0.45)' }} onPress={onClose} accessibilityLabel="Fechar menu" />
       <View
         style={{
           backgroundColor: '#fff',
