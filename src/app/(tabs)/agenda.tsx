@@ -276,14 +276,16 @@ function ApptCard({
   onDelete: () => void;
 }) {
   const d = new Date(a.scheduled_at);
+  // Every appointment still ahead gets the red date box; past or done ones stay gray.
+  const ahead = !a.done && d.getTime() >= Date.now() - 2 * 3600e3;
   return (
     <View style={[card, highlight && { borderWidth: 2, borderColor: colors.primary }, a.done && { opacity: 0.6 }]}>
       <View style={{ flexDirection: 'row', gap: 14, alignItems: 'center' }}>
-        <View style={{ width: 62, borderRadius: 14, backgroundColor: highlight ? colors.primary : '#F7F3F2', paddingVertical: 8, alignItems: 'center' }}>
-          <Text style={{ fontSize: 13, fontWeight: '800', color: highlight ? '#fff' : colors.muted, textTransform: 'uppercase' }}>
+        <View style={{ width: 62, borderRadius: 14, backgroundColor: ahead ? colors.primary : '#F7F3F2', paddingVertical: 8, alignItems: 'center' }}>
+          <Text style={{ fontSize: 13, fontWeight: '800', color: ahead ? '#fff' : colors.muted, textTransform: 'uppercase' }}>
             {d.toLocaleDateString('pt-BR', { month: 'short' }).replace('.', '')}
           </Text>
-          <Text style={{ fontSize: 26, fontWeight: '800', color: highlight ? '#fff' : colors.text }}>{d.getDate()}</Text>
+          <Text style={{ fontSize: 26, fontWeight: '800', color: ahead ? '#fff' : colors.text }}>{d.getDate()}</Text>
         </View>
         <View style={{ flex: 1, gap: 2 }}>
           <Text style={{ fontSize: 12, fontWeight: '800', color: a.kind === 'exame' ? '#1F5FA8' : colors.primary, letterSpacing: 0.5 }}>
