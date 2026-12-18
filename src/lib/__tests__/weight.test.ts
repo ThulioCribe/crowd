@@ -1,4 +1,4 @@
-import { formatKg, weightSummary } from '../weight';
+import { formatKg, weightSummary, weightWeek } from '../weight';
 
 const log = (logged_on: string, weight_kg: number | null) => ({ logged_on, weight_kg });
 
@@ -30,5 +30,17 @@ describe('weightSummary', () => {
   it('formats kilos with a comma', () => {
     expect(formatKg(78.5)).toBe('78,5');
     expect(formatKg(80)).toBe('80,0');
+  });
+});
+
+describe('weightWeek', () => {
+  it('averages the weighings of the last 7 days', () => {
+    const w = weightWeek([log('2026-12-11', 90), log('2026-12-12', 80), log('2026-12-15', 79), log('2026-12-18', 78.5)], '2026-12-18');
+    expect(w).toEqual({ avg: 79.2, count: 3, change: -1.5 });
+  });
+
+  it('has no change with a single weighing, and nothing without weighings', () => {
+    expect(weightWeek([log('2026-12-18', 80)], '2026-12-18')).toEqual({ avg: 80, count: 1, change: null });
+    expect(weightWeek([log('2026-12-01', 80)], '2026-12-18')).toBeNull();
   });
 });

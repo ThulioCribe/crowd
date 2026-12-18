@@ -1,10 +1,10 @@
 import { router, Stack, usePathname, type ErrorBoundaryProps } from 'expo-router';
 import * as Notifications from 'expo-notifications';
-import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
 import { AppState, Pressable, Text, View } from 'react-native';
 import { KeyboardProvider } from 'react-native-keyboard-controller';
 import { ConnectionBanner } from '../components/feedback';
+import { StatusBarShield } from '../components/StatusBarShield';
 import { ToastHost } from '../components/toast';
 import { colors } from '../components/ui';
 import { AuthProvider, useAuth } from '../lib/auth';
@@ -75,7 +75,6 @@ export default function RootLayout() {
   return (
     <KeyboardProvider>
     <AuthProvider>
-      <StatusBar style="dark" />
       <OfflineSync />
       <View style={{ flex: 1 }}>
         <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.bg } }}>
@@ -93,6 +92,7 @@ export default function RootLayout() {
           <Stack.Screen name="paciente/[id]" />
           <Stack.Screen name="(tabs)" />
         </Stack>
+        <StatusBarShield />
         <ConnectionBanner />
         <ToastHost />
       </View>

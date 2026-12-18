@@ -37,5 +37,19 @@ export function weightSummary(logs: Pick<HealthLog, 'logged_on' | 'weight_kg'>[]
   };
 }
 
+export type WeightWeek = { avg: number; count: number; change: number | null };
+
+/** Weighings of the last 7 days (counting today): average, how many, and change from the first to the last. */
+export function weightWeek(logs: Pick<HealthLog, 'logged_on' | 'weight_kg'>[], today: string): WeightWeek | null {
+  const inWeek = logs
+    .filter((l) => l.weight_kg != null && dayMs(today) - dayMs(l.logged_on) < 7 * DAY && l.logged_on <= today)
+    .map((l) => ({ on: l.logged_on, kg: Number(l.weight_kg) }))
+    .sort((a, b) => (a.on < b.on ? -1 : 1));
+  if (inWeek.length === 0) return null;
+  const avg = Math.round((inWeek.reduce((n, w) => n + w.kg, 0) / inWeek.length) * 10) / 10;
+  const change = inWeek.length >= 2 ? Math.round((inWeek[inWeek.length - 1].kg - inWeek[0].kg) * 10) / 10 : null;
+  return { avg, count: inWeek.length, change };
+}
+
 /** 78.5 -> "78,5" */
 export const formatKg = (kg: number) => kg.toFixed(1).replace('.', ',');

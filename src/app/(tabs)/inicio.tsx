@@ -15,7 +15,7 @@ import { activeNotices } from '../../lib/clinicDocs';
 import { localDate } from '../../lib/adherence';
 import { supabase, type Appointment, type CarePlan, type ClinicNotice, type HealthLog, type PressureReading } from '../../lib/supabase';
 import { must, useLoad } from '../../lib/useLoad';
-import { formatKg, weightSummary } from '../../lib/weight';
+import { formatKg, weightSummary, weightWeek } from '../../lib/weight';
 
 const HERO = '#9E1B2D';
 const DAY = 24 * 60 * 60 * 1000;
@@ -64,8 +64,8 @@ export default function Inicio() {
         .from('health_logs')
         .select('*')
         .not('weight_kg', 'is', null)
-        .order('logged_on', { ascending: false })
-        .limit(10),
+        .gte('logged_on', localDate(new Date(Date.now() - 30 * DAY)))
+        .order('logged_on', { ascending: false }),
     ]);
     const [n, p] = await Promise.all([
       supabase.from('clinic_notices').select('*').order('created_at', { ascending: false }).limit(5),
@@ -87,6 +87,7 @@ export default function Inicio() {
     [remote.data, queue],
   );
   const weight = useMemo(() => weightSummary(remote.data?.health ?? [], localDate(new Date())), [remote.data]);
+  const weightStats = useMemo(() => weightWeek(remote.data?.health ?? [], localDate(new Date())), [remote.data]);
   const nextAppt = remote.data?.nextAppt ?? null;
   const notice = remote.data?.notices?.[0] ?? null;
   const plan = remote.data?.plan ?? null;
@@ -223,15 +224,13 @@ export default function Inicio() {
           </View>
         )}
 
-        {/* Weight (from the health diary) */}
-        <Pressable
-          onPress={() => router.push('/diario')}
-          accessibilityRole="button"
-          accessibilityLabel={weight ? `Peso: ${formatKg(weight.kg)} quilos. Abrir o diário de saúde` : 'Anotar o peso no diário de saúde'}
-          style={({ pressed }) => [card, { backgroundColor: pressed ? '#FBF6F5' : '#fff' }]}
-        >
+        {/* Weight (from the health diary), same layout as the last pressure */}
+        {remote.status === 'loading' ? (
+          <SkeletonCard lines={2} big />
+        ) : remote.status === 'error' ? null : (
+        <View style={card}>
           <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-            <SectionLabel icon={<ScaleIcon color={colors.primary} size={20} />} text="Peso" />
+            <SectionLabel icon={<ScaleIcon color={colors.primary} size={20} />} text="Último peso" />
             {weight && (
               <Text style={{ fontSize: 14, color: colors.muted }}>
                 {weight.isToday ? 'hoje' : relativeTime(`${weight.loggedOn}T12:00:00`)}
@@ -241,36 +240,58 @@ export default function Inicio() {
           {weight ? (
             <>
               <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 8 }}>
-                <Text style={{ fontSize: 44, fontWeight: '800', color: colors.text, letterSpacing: -1, lineHeight: 50 }}>{formatKg(weight.kg)}</Text>
-                <Text style={{ fontSize: 17, color: colors.muted, marginBottom: 8 }}>kg</Text>
+                <Text style={{ fontSize: 52, fontWeight: '800', color: colors.text, letterSpacing: -1, lineHeight: 58 }}>{formatKg(weight.kg)}</Text>
+                <Text style={{ fontSize: 17, color: colors.muted, marginBottom: 10 }}>kg</Text>
               </View>
               {weight.change != null && (
-                <Text style={{ fontSize: 15, color: colors.muted }}>
-                  {weight.change === 0
-                    ? 'Igual à pesagem anterior'
-                    : `${weight.change > 0 ? '+' : '−'}${formatKg(Math.abs(weight.change))} kg desde a pesagem anterior`}
-                </Text>
+                <View style={{ flexDirection: 'row' }}>
+                  <StatusChip
+                    color={weight.rapidGain ? '#E08A00' : weight.change > 0 ? '#C9C1BF' : '#2E9D5B'}
+                    label={
+                      weight.change === 0
+                        ? 'Igual à pesagem anterior'
+                        : `${weight.change > 0 ? '+' : '−'}${formatKg(Math.abs(weight.change))} kg desde a anterior`
+                    }
+                  />
+                </View>
               )}
               {plan?.target_weight_kg ? (
-                <Text style={{ fontSize: 15, color: colors.muted }}>Sua meta: {formatKg(Number(plan.target_weight_kg))} kg</Text>
+                <Text style={{ fontSize: 15, color: colors.muted }}>
+                  Sua meta: {formatKg(Number(plan.target_weight_kg))} kg
+                  {weight.kg <= Number(plan.target_weight_kg) ? ' · ✓ dentro da meta' : ` · faltam ${formatKg(weight.kg - Number(plan.target_weight_kg))} kg`}
+                </Text>
               ) : null}
               {weight.rapidGain && (
                 <View style={{ backgroundColor: '#FFF4E0', borderRadius: 12, padding: 12 }}>
                   <Text style={{ fontSize: 15, lineHeight: 21, color: '#7A4B00', fontWeight: '600' }}>
-                    Seu peso subiu rápido. Isso pode ser retenção de líquido: entre em contato com o consultório.
+                    Seu peso subiu rápido (mais de 1 kg em um dia ou 2 kg em 3 dias). Isso pode ser retenção de líquido: entre em contato com o consultório.
                   </Text>
                 </View>
               )}
             </>
           ) : (
             <Text style={{ fontSize: 17, lineHeight: 24, color: colors.muted }}>
-              Anote seu peso para acompanhar a evolução. Pese-se de manhã, depois de ir ao banheiro e antes do café.
+              Você ainda não anotou o seu peso. Pese-se de manhã, depois de ir ao banheiro e antes do café.
             </Text>
           )}
-          {!weight?.isToday && (
-            <Button variant="secondary" title="Anotar o peso de hoje" onPress={() => router.push('/diario')} />
-          )}
-        </Pressable>
+          <Button
+            title={!weight ? 'Registrar primeiro peso' : weight.isToday ? 'Atualizar peso de hoje' : 'Registrar peso de hoje'}
+            onPress={() => router.push('/diario')}
+          />
+        </View>
+        )}
+
+        {/* Weight week summary */}
+        {weightStats && (
+          <View style={{ flexDirection: 'row', gap: 12 }}>
+            <Stat value={`${formatKg(weightStats.avg)} kg`} label="Média 7 dias" />
+            <Stat value={`${weightStats.count}/7`} label="Dias com peso" />
+            <Stat
+              value={weightStats.change == null ? '–' : `${weightStats.change > 0 ? '+' : weightStats.change < 0 ? '−' : ''}${formatKg(Math.abs(weightStats.change))}`}
+              label="Variação 7 dias"
+            />
+          </View>
+        )}
 
         {/* Next appointment */}
         <Pressable onPress={() => router.push('/agenda')} accessibilityRole="button" style={({ pressed }) => [card, { flexDirection: 'row', alignItems: 'center', gap: 14, backgroundColor: pressed ? '#FBF6F5' : '#fff' }]}>
