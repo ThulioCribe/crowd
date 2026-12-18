@@ -104,14 +104,14 @@ export default function Login() {
       <KeyboardAwareScrollView bottomOffset={24} keyboardShouldPersistTaps="handled" contentContainerStyle={{ flexGrow: 1, paddingBottom: insets.bottom + 24 }}>
         {/* Hero */}
         <View style={{ backgroundColor: HERO, paddingTop: insets.top + 14, paddingBottom: 84, paddingHorizontal: 24, overflow: 'hidden' }}>
-          {/* Developer credit: CRIB.CO (the app developer) */}
+          {/* Developer credit: CRIB.co (the app developer) */}
           <View
             accessible
-            accessibilityLabel="Criado por CRIB.CO"
+            accessibilityLabel="Criado por CRIB.co"
             style={{ flexDirection: 'row', alignItems: 'center', gap: 8, alignSelf: 'flex-start', opacity: 0.75, marginBottom: 18 }}
           >
             <Image source={require('../../assets/cribco-logo-white.png')} style={{ width: 34, height: 34 }} resizeMode="contain" />
-            <Text style={{ fontSize: 13, fontWeight: '600', color: '#fff', letterSpacing: 0.4 }}>Criado por CRIB.CO</Text>
+            <Text style={{ fontSize: 13, fontWeight: '600', color: '#fff', letterSpacing: 0.4 }}>Criado por CRIB.co</Text>
           </View>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
             <LogoMark />
