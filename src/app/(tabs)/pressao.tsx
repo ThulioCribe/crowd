@@ -7,7 +7,7 @@ import { Button, colors, elevated } from '../../components/ui';
 import { useAuth } from '../../lib/auth';
 import { classifyPressure, isPlausibleReading } from '../../lib/pressure';
 import { newId, useQueue, writeOrQueue } from '../../lib/offlineQueue';
-import { canSendReportToClinic, saveReportPdf, sendReportToClinic, shareReportPdf } from '../../lib/reportPdf';
+import { canEmailReportToClinic, canSendReportToClinic, emailReportToClinic, saveReportPdf, sendReportToClinic, shareReportPdf } from '../../lib/reportPdf';
 import { ReportSheet, type ReportDestination } from '../../components/ReportSheet';
 import { supabase, type PressureReading } from '../../lib/supabase';
 import { must, useLoad } from '../../lib/useLoad';
@@ -189,6 +189,9 @@ export default function Pressao() {
       if (to === 'clinic') {
         const via = await sendReportToClinic(opts);
         if (via === 'whatsapp') setMessage({ kind: 'info', text: 'Confira no WhatsApp e toque em enviar para o consultório receber o PDF.' });
+      } else if (to === 'email') {
+        const via = await emailReportToClinic(opts);
+        if (via === 'email') setMessage({ kind: 'info', text: 'Confira o e-mail com o PDF anexado e toque em enviar.' });
       } else if (to === 'save') {
         const saved = await saveReportPdf(opts);
         if (saved === 'saved') {
@@ -434,7 +437,7 @@ export default function Pressao() {
           <Text style={{ fontSize: 13, color: colors.muted, textAlign: 'center' }}>Toque e segure uma medição para excluir.</Text>
         )}
       </View>
-      <ReportSheet visible={reportSheet} canSendToClinic={canSendReportToClinic} onClose={() => setReportSheet(false)} onChoose={makeReport} />
+      <ReportSheet visible={reportSheet} canSendToClinic={canSendReportToClinic} canEmailClinic={canEmailReportToClinic} onClose={() => setReportSheet(false)} onChoose={makeReport} />
     </KeyboardAwareScrollView>
   );
 }

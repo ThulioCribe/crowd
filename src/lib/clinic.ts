@@ -7,6 +7,8 @@ export const clinic = {
   rqe: '70746', // Cardiologia
   /** Clinic WhatsApp with area code, digits only (e.g. '31999998888'). Empty hides the WhatsApp buttons. */
   whatsapp: '5571999001809',
+  /** Clinic e-mail that receives the pressure report. TEST address for now: change before launch. Empty hides the button. */
+  email: 'thuliocribe@hotmail.com',
 };
 
 export const doctorLine = `${clinic.doctorName} · ${clinic.specialty}`;

@@ -1,7 +1,10 @@
+import { File, Paths } from 'expo-file-system';
+import * as MailComposer from 'expo-mail-composer';
 import * as Print from 'expo-print';
 import * as Sharing from 'expo-sharing';
 import { canSendFileToWhatsapp, saveFileAs, sendFileToWhatsapp } from '../../modules/clinic-share';
 import { localDate } from './adherence';
+import { clinic } from './clinic';
 import { clinicWhatsappNumber, reportFileName, reportMessage } from './clinicWhatsapp';
 import { reportHtml } from './report';
 import { supabase, type CarePlan, type HealthLog, type Medication, type MedicationLog, type PressureReading } from './supabase';
@@ -46,9 +49,28 @@ async function buildReportPdf(opts: ReportOptions): Promise<{ uri: string; patie
   });
 
   // A4 at 72 dpi.
-  const { uri } = await Print.printToFileAsync({ html, width: 595, height: 842 });
-  return { uri, patientName };
+  const printed = await Print.printToFileAsync({ html, width: 595, height: 842 });
+  return { uri: await withReadableName(printed.uri, reportFileName(patientName, localDate(new Date()))), patientName };
 }
+
+/**
+ * expo-print names the file with a random id. Moves it to a readable name,
+ * which is what the clinic sees in e-mail and WhatsApp. On failure the
+ * report still goes out under the original name.
+ */
+async function withReadableName(uri: string, name: string): Promise<string> {
+  try {
+    const target = new File(Paths.cache, name);
+    const file = new File(uri);
+    await file.move(target, { overwrite: true });
+    return target.uri;
+  } catch {
+    return uri;
+  }
+}
+
+/** True when a clinic e-mail is set; the button then shows on every phone. */
+export const canEmailReportToClinic = /.+@.+\..+/.test(clinic.email);
 
 async function openShareSheet(uri: string) {
   if (!(await Sharing.isAvailableAsync())) throw new Error('sharing-unavailable');
@@ -96,6 +118,26 @@ export async function saveReportPdf(opts: ReportOptions): Promise<'saved' | 'can
   const { uri, patientName } = await buildReportPdf(opts);
   const result = await saveFileAs(uri, reportFileName(patientName, localDate(new Date())), 'application/pdf');
   if (result !== 'unavailable') return result;
+  await openShareSheet(uri);
+  return 'share-sheet';
+}
+
+/**
+ * Builds the PDF and opens the phone's e-mail app with the clinic address,
+ * subject, message and the PDF attached. Without an e-mail app set up, it
+ * falls back to the share sheet.
+ */
+export async function emailReportToClinic(opts: ReportOptions): Promise<'email' | 'share-sheet'> {
+  const { uri, patientName } = await buildReportPdf(opts);
+  if (canEmailReportToClinic && (await MailComposer.isAvailableAsync())) {
+    await MailComposer.composeAsync({
+      recipients: [clinic.email],
+      subject: `Relatório de pressão - ${patientName} (últimos ${opts.days} dias)`,
+      body: reportMessage(patientName, opts.days),
+      attachments: [uri],
+    });
+    return 'email';
+  }
   await openShareSheet(uri);
   return 'share-sheet';
 }

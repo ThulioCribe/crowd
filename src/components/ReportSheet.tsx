@@ -3,20 +3,22 @@ import { Modal, Pressable, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { colors } from './ui';
 
-export type ReportDestination = 'clinic' | 'save' | 'share';
+export type ReportDestination = 'clinic' | 'email' | 'save' | 'share';
 
 /**
  * Bottom panel for the pressure report: the period and where it goes
- * (clinic WhatsApp, saved on the phone, or any other app).
+ * (clinic WhatsApp, clinic e-mail, saved on the phone, or any other app).
  */
 export function ReportSheet({
   visible,
   canSendToClinic,
+  canEmailClinic,
   onClose,
   onChoose,
 }: {
   visible: boolean;
   canSendToClinic: boolean;
+  canEmailClinic: boolean;
   onClose: () => void;
   onChoose: (days: number, to: ReportDestination) => void;
 }) {
@@ -71,6 +73,9 @@ export function ReportSheet({
         <View style={{ gap: 10 }}>
           {canSendToClinic && (
             <SheetButton text="Enviar ao consultório (WhatsApp)" bg="#1E8E4F" pressedBg="#17683A" color="#fff" onPress={() => onChoose(days, 'clinic')} />
+          )}
+          {canEmailClinic && (
+            <SheetButton text="Enviar ao consultório (e-mail)" bg={colors.primary} pressedBg="#A61F2F" color="#fff" onPress={() => onChoose(days, 'email')} />
           )}
           <SheetButton text="Baixar no celular" bg="#fff" pressedBg="#F2F2F2" color={colors.primary} border onPress={() => onChoose(days, 'save')} />
           <SheetButton text="Compartilhar (e-mail, outros apps)" bg="#fff" pressedBg="#F2F2F2" color={colors.primary} border onPress={() => onChoose(days, 'share')} />
