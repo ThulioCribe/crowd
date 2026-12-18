@@ -46,6 +46,17 @@
       ],
       "@react-native-community/datetimepicker"
     ],
-    "scheme": "ritmo"
+    "scheme": "ritmo",
+    "extra": {
+      "router": {
+        "asyncRoutes": {
+          "web": true
+        }
+      },
+      "eas": {
+        "projectId": "fb8b01ef-ba61-40d2-912e-c36bcf830d0c"
+      }
+    },
+    "owner": "cribe"
   }
 }
