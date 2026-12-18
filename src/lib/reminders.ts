@@ -25,7 +25,7 @@ async function ensureChannel() {
       name: 'Lembretes de remédio',
       description: 'Avisos na hora de tomar cada remédio',
       importance: Notifications.AndroidImportance.HIGH,
-      sound: 'default',
+      // No `sound` key: default sound ('default' would be read as a missing custom file).
       enableVibrate: true,
       vibrationPattern: [0, 250, 250, 250],
       lightColor: '#C62839',

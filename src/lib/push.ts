@@ -47,7 +47,8 @@ export async function registerForClinicPush(audience: PushAudience = 'patient'):
         name: ch.name,
         description: ch.description,
         importance: ch.importance,
-        sound: 'default',
+        // No `sound` key: the channel uses the phone's default sound. Passing 'default'
+        // is read as a custom sound file name, which the app does not ship.
         enableVibrate: true,
         lightColor: '#C62839',
         lockscreenVisibility: Notifications.AndroidNotificationVisibility.PRIVATE,
