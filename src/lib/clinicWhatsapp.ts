@@ -1,25 +1,25 @@
 import { clinic } from './clinic';
 
-export type ApptDraft = {
-  kind: 'consulta' | 'exame';
+export type ConsultRequest = {
+  /** What the patient wants, e.g. "Retorno". */
   title: string;
-  date: string; // dd/mm/aaaa
-  time: string; // hh:mm
-  location?: string | null;
   notes?: string | null;
   patientName?: string | null;
 };
 
-/** Ready-made message asking the clinic to book a consultation or exam. */
-export function appointmentMessage(d: ApptDraft): string {
+/**
+ * Ready-made message asking the clinic for a consultation. The patient does
+ * not pick a date: the clinic chooses it and books it in Google Calendar,
+ * which brings it into the app.
+ */
+export function consultRequestMessage(d: ConsultRequest): string {
+  const name = d.patientName?.trim();
   const lines = [
-    `Olá! ${d.patientName?.trim() ? `Sou ${d.patientName.trim()}, paciente do ${clinic.doctorName}.` : `Sou paciente do ${clinic.doctorName}.`}`,
-    `Gostaria de agendar ${d.kind === 'exame' ? 'um exame' : 'uma consulta'}:`,
+    `Olá! ${name ? `Sou ${name}, paciente do ${clinic.doctorName}.` : `Sou paciente do ${clinic.doctorName}.`}`,
+    'Gostaria de agendar uma consulta:',
     '',
-    `• ${d.kind === 'exame' ? 'Exame' : 'Consulta'}: ${d.title.trim()}`,
-    `• Data e horário que prefiro: ${d.date} às ${d.time}`,
+    `• ${d.title.trim()}`,
   ];
-  if (d.location?.trim()) lines.push(`• Local: ${d.location.trim()}`);
   if (d.notes?.trim()) lines.push(`• Observações: ${d.notes.trim()}`);
   lines.push('', 'Enviado pelo app Ritmo.');
   return lines.join('\n');

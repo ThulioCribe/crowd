@@ -6,7 +6,7 @@ import { CachedNote, LoadError, SkeletonCard } from '../../components/feedback';
 import { dayKey, MonthCalendar } from '../../components/MonthCalendar';
 import { Button, colors, elevated } from '../../components/ui';
 import { useAuth } from '../../lib/auth';
-import { appointmentMessage, clinicWhatsappUrl } from '../../lib/clinicWhatsapp';
+import { clinicWhatsappUrl, consultRequestMessage } from '../../lib/clinicWhatsapp';
 import { syncAppointmentReminders } from '../../lib/reminders';
 import { supabase, type Appointment } from '../../lib/supabase';
 import { must, useLoad } from '../../lib/useLoad';
@@ -65,6 +65,7 @@ export default function Agenda() {
   const insets = useSafeAreaInsets();
   const { session } = useAuth();
   const [formOpen, setFormOpen] = useState(false);
+  const [requestOpen, setRequestOpen] = useState(false);
   const [editing, setEditing] = useState<Appointment | null>(null);
   const [showPast, setShowPast] = useState(false);
   const [month, setMonth] = useState(() => new Date());
@@ -182,10 +183,7 @@ export default function Agenda() {
 
         <View style={{ paddingHorizontal: 20, marginTop: -64, gap: 16 }}>
           <Pressable
-            onPress={() => {
-              setEditing(null);
-              setFormOpen(true);
-            }}
+            onPress={() => setRequestOpen(true)}
             accessibilityRole="button"
             style={({ pressed }) => [
               card,
@@ -196,8 +194,8 @@ export default function Agenda() {
               <Text style={{ fontSize: 32, fontWeight: '600', color: '#fff', marginTop: -3 }}>+</Text>
             </View>
             <View style={{ flex: 1 }}>
-              <Text style={{ fontSize: 19, fontWeight: '800', color: colors.primary }}>Agendar consulta ou exame</Text>
-              <Text style={{ fontSize: 14, color: colors.muted }}>Escolha o tipo, a data e o horário</Text>
+              <Text style={{ fontSize: 19, fontWeight: '800', color: colors.primary }}>Pedir consulta</Text>
+              <Text style={{ fontSize: 14, color: colors.muted }}>Pelo WhatsApp. O consultório marca a data e o horário.</Text>
             </View>
           </Pressable>
 
@@ -265,6 +263,7 @@ export default function Agenda() {
         }}
         onSave={save}
       />
+      <RequestForm visible={requestOpen} onClose={() => setRequestOpen(false)} patientName={String(session?.user.user_metadata?.full_name ?? '')} />
     </>
   );
 }
@@ -400,6 +399,94 @@ function Small({ text, onPress, color }: { text: string; onPress: () => void; co
   );
 }
 
+const REQUEST_OPTIONS = ['Consulta com Dr. Thiago', 'Retorno'];
+
+/** Asks the clinic for a consultation over WhatsApp. The clinic picks the date. */
+function RequestForm({ visible, onClose, patientName }: { visible: boolean; onClose: () => void; patientName: string }) {
+  const insets = useSafeAreaInsets();
+  const [title, setTitle] = useState(REQUEST_OPTIONS[0]);
+  const [notes, setNotes] = useState('');
+  const [error, setError] = useState<string | null>(null);
+  const hasNumber = !!clinicWhatsappUrl('');
+
+  async function send() {
+    setError(null);
+    if (!title.trim()) return setError('Escolha ou escreva o que você precisa.');
+    const url = clinicWhatsappUrl(consultRequestMessage({ title, notes, patientName }));
+    if (!url) return;
+    try {
+      await Linking.openURL(url);
+      onClose();
+      setNotes('');
+    } catch {
+      setError('Não foi possível abrir o WhatsApp. Verifique se ele está instalado.');
+    }
+  }
+
+  return (
+    <Modal visible={visible} animationType="slide" presentationStyle="pageSheet" onRequestClose={onClose}>
+      <View style={{ flex: 1, backgroundColor: colors.bg }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 20, paddingTop: Platform.OS === 'ios' ? 18 : insets.top + 12, paddingBottom: 12 }}>
+          <Pressable
+            accessibilityRole="button"
+            onPress={onClose}
+            hitSlop={10}
+            style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 4, minHeight: 44, paddingHorizontal: 14, borderRadius: 12, backgroundColor: pressed ? '#F3C5C9' : '#FBE9EB' })}
+          >
+            <Text style={{ fontSize: 22, fontWeight: '700', color: colors.primary, marginTop: -2 }}>‹</Text>
+            <Text style={{ fontSize: 17, fontWeight: '700', color: colors.primary }}>Voltar</Text>
+          </Pressable>
+          <Text style={{ fontSize: 18, fontWeight: '800', color: colors.text }}>Pedir consulta</Text>
+          <View style={{ width: 96 }} />
+        </View>
+
+        <KeyboardAwareScrollView bottomOffset={24} keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 20, paddingBottom: insets.bottom + 32, gap: 18 }}>
+          <Text style={{ fontSize: 16, lineHeight: 23, color: colors.text }}>
+            O pedido vai pelo WhatsApp do consultório. A data e o horário são marcados pelo consultório, e a consulta aparece aqui no app.
+          </Text>
+
+          <View style={{ gap: 10 }}>
+            <Field label="O que você precisa" value={title} onChangeText={setTitle} placeholder="Ex.: Retorno" />
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+              {REQUEST_OPTIONS.map((o) => (
+                <Chip key={o} text={o} on={title === o} onPress={() => setTitle(o)} />
+              ))}
+            </View>
+          </View>
+
+          <Field
+            label="Observações (opcional)"
+            value={notes}
+            onChangeText={setNotes}
+            placeholder="Ex.: prefiro de manhã, trazer resultado de exame"
+            multiline
+            style={{ minHeight: 90, textAlignVertical: 'top', paddingTop: 14 }}
+          />
+
+          {error && (
+            <View style={{ borderRadius: 12, padding: 12, backgroundColor: '#FCEBEA', borderLeftWidth: 4, borderLeftColor: colors.danger }}>
+              <Text style={{ fontSize: 15, color: '#7A1B15', fontWeight: '500' }}>{error}</Text>
+            </View>
+          )}
+
+          {hasNumber ? (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Enviar o pedido ao consultório pelo WhatsApp"
+              onPress={send}
+              style={({ pressed }) => ({ minHeight: 56, borderRadius: 14, backgroundColor: pressed ? '#17683A' : '#1E8E4F', alignItems: 'center', justifyContent: 'center', paddingHorizontal: 16 })}
+            >
+              <Text style={{ fontSize: 18, fontWeight: '800', color: '#fff', textAlign: 'center' }}>Enviar pelo WhatsApp</Text>
+            </Pressable>
+          ) : (
+            <Text style={{ fontSize: 15, color: colors.muted }}>O WhatsApp do consultório ainda não foi configurado no app.</Text>
+          )}
+        </KeyboardAwareScrollView>
+      </View>
+    </Modal>
+  );
+}
+
 function ApptForm({
   visible,
   initial,
@@ -412,7 +499,6 @@ function ApptForm({
   onSave: (d: Omit<Appointment, 'id' | 'user_id' | 'done' | 'created_at' | 'source' | 'external_id'>) => Promise<string | null>;
 }) {
   const insets = useSafeAreaInsets();
-  const { session } = useAuth();
   const [kind, setKind] = useState<Appointment['kind']>('consulta');
   const [title, setTitle] = useState('');
   const [date, setDate] = useState('');
@@ -456,20 +542,6 @@ function ApptForm({
   function quickDay(offset: number) {
     const d = new Date(Date.now() + offset * 86400000);
     setDate(`${pad(d.getDate())}/${pad(d.getMonth() + 1)}/${d.getFullYear()}`);
-  }
-
-  async function sendWhatsapp() {
-    setError(null);
-    if (!title.trim()) return setError('Escolha ou escreva o que é.');
-    if (!parseDateTime(date, time)) return setError('Escolha a data e o horário que você prefere.');
-    const text = appointmentMessage({ kind, title, date, time, location, notes, patientName: String(session?.user.user_metadata?.full_name ?? '') });
-    const url = clinicWhatsappUrl(text);
-    if (!url) return;
-    try {
-      await Linking.openURL(url);
-    } catch {
-      setError('Não foi possível abrir o WhatsApp. Verifique se ele está instalado.');
-    }
   }
 
   async function submit() {
@@ -585,21 +657,6 @@ function ApptForm({
             </View>
           )}
           <Button title={initial ? 'Salvar alterações' : 'Salvar e ativar lembretes'} onPress={submit} loading={busy} />
-          {!initial && clinicWhatsappUrl('') && (
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Enviar estes dados ao consultório pelo WhatsApp"
-              onPress={sendWhatsapp}
-              style={({ pressed }) => ({ minHeight: 54, borderRadius: 14, borderWidth: 2, borderColor: '#1E8E4F', backgroundColor: pressed ? '#E3F4EA' : '#fff', alignItems: 'center', justifyContent: 'center', paddingHorizontal: 16 })}
-            >
-              <Text style={{ fontSize: 17, fontWeight: '700', color: '#1E7A45', textAlign: 'center' }}>Enviar ao consultório pelo WhatsApp</Text>
-            </Pressable>
-          )}
-          {!initial && clinicWhatsappUrl('') && (
-            <Text style={{ fontSize: 14, lineHeight: 20, color: colors.muted, textAlign: 'center' }}>
-              Abre o WhatsApp com a mensagem pronta. O consultório confirma o horário com você.
-            </Text>
-          )}
         </KeyboardAwareScrollView>
       </View>
     </Modal>
