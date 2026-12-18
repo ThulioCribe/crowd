@@ -49,6 +49,11 @@ O paciente recebe uma notificação quando:
 
 Ao tocar na notificação, o app abre em "Meu consultório". Por privacidade, o texto é genérico ("Novo documento do consultório") e nunca mostra nada clínico na tela de bloqueio.
 
+**O consultório também recebe avisos:**
+- **Médico:** quando um paciente que compartilha os dados anota uma pressão de **180/110 ou mais**, ou marca **dor no peito** ou **desmaio** no diário. Para não tocar várias vezes, o mesmo alerta do mesmo paciente só se repete depois de 6 horas no caso da pressão, e de 12 horas no caso dos sintomas. Medições antigas, enviadas depois pela fila sem internet, não geram alerta. O toque abre a ficha do paciente.
+- **Médico e secretária:** quando um paciente envia um **pedido** novo. O toque abre a aba Pedidos.
+- O celular do consultório só se registra depois da verificação em duas etapas. No Android, esses avisos usam o canal "Alertas dos pacientes".
+
 **Como funciona:**
 - No banco, gatilhos escrevem cada aviso na tabela `push_outbox`. O texto é decidido ali, e não pelo app.
 - Depois de cada ação, o app do consultório chama a função `supabase/functions/send-push`, que envia a fila pelo serviço de notificações do Expo.
