@@ -159,6 +159,14 @@ Quem faz isso é a função `supabase/functions/sync-clinic-calendar`, que já e
    - `GOOGLE_SERVICE_ACCOUNT_JSON`: cole todo o conteúdo do arquivo JSON.
    - `GOOGLE_CALENDAR_ID`: cole o ID da agenda.
 
+### Marcar pelo app
+
+Na área do consultório, a aba **Agenda** tem o botão **Marcar consulta**. Ele mostra, dia a dia, o que já está na agenda do Google e os horários livres. Depois de escolher o paciente, o horário, o tipo e a duração, a consulta é criada no Google Agenda e aparece na hora no app do paciente, que recebe um aviso para confirmar. Quem faz isso é a função `supabase/functions/clinic-calendar`.
+
+- Para marcar, a conta de serviço precisa da permissão **"Fazer alterações nos eventos"** na agenda. Só para ler, basta "Ver todos os detalhes do evento".
+- O Google não deixa uma conta de serviço convidar pessoas numa conta pessoal. Por isso, o evento leva o código do paciente no app (propriedade privada `ritmoPatientId`), e a sincronização reconhece esse código além do e-mail do convidado.
+- Para desmarcar ou remarcar, apague ou mova o evento no Google Agenda. O app do paciente atualiza na próxima vez que ele abrir a aba Consultas.
+
 Algumas dicas de uso:
 - Use um evento por paciente.
 - Se o título tiver o nome de um exame, como "Ecocardiograma", ele aparece no app como exame.

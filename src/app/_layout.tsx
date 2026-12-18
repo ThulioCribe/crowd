@@ -91,6 +91,7 @@ export default function RootLayout() {
           <Stack.Screen name="orientacoes" />
           <Stack.Screen name="privacidade" />
           <Stack.Screen name="medico" />
+          <Stack.Screen name="marcar" />
           <Stack.Screen name="paciente/[id]" />
           <Stack.Screen name="(tabs)" />
         </Stack>

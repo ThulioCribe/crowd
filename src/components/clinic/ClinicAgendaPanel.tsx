@@ -1,8 +1,9 @@
-import { useCallback, useEffect, useState } from 'react';
+import { router, useFocusEffect } from 'expo-router';
+import { useCallback, useState } from 'react';
 import { Linking, Pressable, Text, View } from 'react-native';
 import { supabase } from '../../lib/supabase';
 import { LoadError, SkeletonCard } from '../feedback';
-import { colors, elevated } from '../ui';
+import { Button, colors, elevated } from '../ui';
 
 type Row = {
   id: string;
@@ -34,9 +35,12 @@ export function ClinicAgendaPanel() {
     setRows((data ?? []) as Row[]);
   }, []);
 
-  useEffect(() => {
-    load();
-  }, [load]);
+  // Reload when coming back from "Marcar consulta".
+  useFocusEffect(
+    useCallback(() => {
+      load();
+    }, [load]),
+  );
 
   if (failed) return <LoadError onRetry={load} />;
   if (!rows) return <SkeletonCard lines={4} />;
@@ -50,13 +54,14 @@ export function ClinicAgendaPanel() {
 
   return (
     <View style={{ gap: 12 }}>
+      <Button title="Marcar consulta" onPress={() => router.push('/marcar')} />
       <View style={{ flexDirection: 'row', gap: 8 }}>
         <Count n={count('confirmed')} label="Confirmaram" color={STATUS.confirmed.color} />
         <Count n={count('pending')} label="Aguardando" color={colors.text} />
         <Count n={count('cancel_requested')} label="Não vão" color={STATUS.cancel_requested.color} />
       </View>
       <Text style={{ fontSize: 14, lineHeight: 20, color: colors.muted }}>
-        Próximos 14 dias da agenda do consultório. Só aparecem pacientes que já entraram no app com o e-mail usado como convidado.
+        Próximos 14 dias da agenda do consultório. Aparecem as consultas marcadas por aqui e as do Google Agenda com o e-mail do paciente como convidado.
       </Text>
 
       {rows.length === 0 && <Text style={{ fontSize: 16, color: colors.muted }}>Nenhuma consulta marcada.</Text>}

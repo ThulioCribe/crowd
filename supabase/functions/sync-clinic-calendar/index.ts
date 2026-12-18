@@ -1,7 +1,9 @@
 // Syncs the clinic's Google Calendar into the signed-in patient's "Consultas".
 //
 // How it works: the clinic books an event in its Google Calendar and adds the
-// patient's e-mail (the one used in the app) as a guest. When the patient
+// patient's e-mail (the one used in the app) as a guest, or books it from the
+// app's clinic Agenda tab (clinic-calendar function), which tags the event with
+// the patient's app id (private extended property ritmoPatientId). When the patient
 // opens the Consultas tab, the app calls this function, which reads the
 // calendar with a Google service account and copies the events where that
 // patient is a guest into public.appointments (source = 'clinic').
@@ -69,6 +71,9 @@ type GEvent = {
   hangoutLink?: string;
   conferenceData?: { entryPoints?: { entryPointType?: string; uri?: string }[] };
   meetUrl?: string;
+  extendedProperties?: { private?: Record<string, string> };
+  // Tags set by clinic-calendar when the event was booked from the app.
+  ritmo?: { patientId?: string; title?: string; kind?: string; notes?: string };
 };
 
 const stripHtml = (s?: string) =>
@@ -116,6 +121,14 @@ async function clinicEvents(admin: any, timeMin: string): Promise<GEvent[]> {
         start: e.start,
         attendees: (e.attendees ?? []).map((a) => ({ email: a.email?.toLowerCase() })),
         meetUrl: meetLink(e),
+        ritmo: e.extendedProperties?.private?.ritmoPatientId
+          ? {
+              patientId: e.extendedProperties.private.ritmoPatientId,
+              title: e.extendedProperties.private.ritmoTitle,
+              kind: e.extendedProperties.private.ritmoKind,
+              notes: e.extendedProperties.private.ritmoNotes,
+            }
+          : undefined,
       });
     }
     pageToken = body.nextPageToken;
@@ -141,24 +154,27 @@ Deno.serve(async (req) => {
     const timeMin = new Date(Date.now() - 2 * 86400000).toISOString();
     const events = await clinicEvents(admin, timeMin);
 
-    const mine = events.filter((e) => e.attendees?.some((a) => a.email?.toLowerCase() === email));
+    const mine = events.filter((e) => e.ritmo?.patientId === user.id || e.attendees?.some((a) => a.email?.toLowerCase() === email));
     const active = mine.filter((e) => e.status !== 'cancelled' && (e.start?.dateTime || e.start?.date));
     const externalId = (e: GEvent) => `gcal:${e.id}:${user.id}`;
 
     if (active.length) {
       const rows = active.map((e) => {
-        const title = e.summary?.trim() || 'Consulta';
+        // Booked from the app: the summary also has the patient's name, so use the tags.
+        const title = e.ritmo?.title?.trim() || e.summary?.trim() || 'Consulta';
         const lower = title.toLowerCase();
+        const kind = e.ritmo?.kind === 'exame' || e.ritmo?.kind === 'consulta' ? e.ritmo.kind : EXAM_WORDS.some((w) => lower.includes(w)) ? 'exame' : 'consulta';
         const start = e.start!.dateTime ?? `${e.start!.date}T09:00:00-03:00`;
         return {
           user_id: user.id,
           source: 'clinic',
           external_id: externalId(e),
-          kind: EXAM_WORDS.some((w) => lower.includes(w)) ? 'exame' : 'consulta',
+          kind,
           title,
           scheduled_at: new Date(start).toISOString(),
           location: e.location?.trim() || null,
-          notes: stripHtml(e.description),
+          // The description of an app booking has the patient's contact for the clinic.
+          notes: e.ritmo ? e.ritmo.notes?.trim() || null : stripHtml(e.description),
           meet_url: e.meetUrl ?? null,
         };
       });
