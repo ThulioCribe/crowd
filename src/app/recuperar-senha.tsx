@@ -1,9 +1,10 @@
 import { router } from 'expo-router';
 import { useState, type ComponentProps } from 'react';
-import { KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import { Pressable, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Button, colors, elevated } from '../components/ui';
 import { supabase } from '../lib/supabase';
+import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
 
 // Password recovery by e-mailed code (no deep link needed, works in Expo Go
 // and in the installed app). The Supabase "Reset Password" e-mail template
@@ -76,8 +77,8 @@ export default function RecuperarSenha() {
   }
 
   return (
-    <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1, backgroundColor: colors.bg }}>
-      <ScrollView
+    <View style={{ flex: 1, backgroundColor: colors.bg }}>
+      <KeyboardAwareScrollView bottomOffset={24}
         keyboardShouldPersistTaps="handled"
         contentContainerStyle={{ padding: 20, paddingTop: insets.top + 16, paddingBottom: insets.bottom + 24, gap: 20 }}
       >
@@ -137,8 +138,8 @@ export default function RecuperarSenha() {
         <Text style={{ fontSize: 14, lineHeight: 20, color: colors.muted, textAlign: 'center' }}>
           Confira também a caixa de spam. O código vale por pouco tempo.
         </Text>
-      </ScrollView>
-    </KeyboardAvoidingView>
+      </KeyboardAwareScrollView>
+    </View>
   );
 }
 

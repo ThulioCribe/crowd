@@ -1,5 +1,5 @@
 import { useEffect, useState, type ComponentProps } from 'react';
-import { Alert, KeyboardAvoidingView, Linking, Modal, Platform, Pressable, RefreshControl, ScrollView, Text, TextInput, View } from 'react-native';
+import { Alert, Linking, Modal, Platform, Pressable, RefreshControl, ScrollView, Text, TextInput, View } from 'react-native';
 import DateTimePicker, { type DateTimePickerEvent } from '@react-native-community/datetimepicker';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { CachedNote, LoadError, SkeletonCard } from '../../components/feedback';
@@ -10,6 +10,7 @@ import { syncAppointmentReminders } from '../../lib/reminders';
 import { supabase, type Appointment } from '../../lib/supabase';
 import { must, useLoad } from '../../lib/useLoad';
 import { toast } from '../../components/toast';
+import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
 
 const HERO = '#9E1B2D';
 const GREEN = '#2E7D4F';
@@ -475,7 +476,7 @@ function ApptForm({
 
   return (
     <Modal visible={visible} animationType="slide" presentationStyle="pageSheet" onRequestClose={onClose}>
-      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1, backgroundColor: colors.bg }}>
+      <View style={{ flex: 1, backgroundColor: colors.bg }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 20, paddingTop: Platform.OS === 'ios' ? 18 : insets.top + 12, paddingBottom: 12 }}>
           <Pressable accessibilityRole="button"
             onPress={onClose}
@@ -489,7 +490,7 @@ function ApptForm({
           <View style={{ width: 96 }} />
         </View>
 
-        <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 20, paddingBottom: insets.bottom + 32, gap: 18 }}>
+        <KeyboardAwareScrollView bottomOffset={24} keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 20, paddingBottom: insets.bottom + 32, gap: 18 }}>
           <View style={{ flexDirection: 'row', backgroundColor: '#F1ECEA', borderRadius: 14, padding: 4 }}>
             {(['consulta', 'exame'] as const).map((k) => (
               <Pressable accessibilityRole="button"
@@ -568,8 +569,8 @@ function ApptForm({
             </View>
           )}
           <Button title={initial ? 'Salvar alterações' : 'Salvar e ativar lembretes'} onPress={submit} loading={busy} />
-        </ScrollView>
-      </KeyboardAvoidingView>
+        </KeyboardAwareScrollView>
+      </View>
     </Modal>
   );
 }

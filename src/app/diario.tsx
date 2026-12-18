@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Alert, KeyboardAvoidingView, Platform, Pressable, RefreshControl, ScrollView, Text, TextInput, View, type LayoutChangeEvent } from 'react-native';
+import { Alert, Pressable, RefreshControl, Text, TextInput, View, type LayoutChangeEvent } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Circle, Line, Polyline, Text as SvgText } from 'react-native-svg';
 import { CachedNote, LoadError, SkeletonCard } from '../components/feedback';
@@ -9,6 +9,7 @@ import { useAuth } from '../lib/auth';
 import { supabase, type HealthLog } from '../lib/supabase';
 import { must, useLoad, usePullRefresh } from '../lib/useLoad';
 import { buzz } from '../components/toast';
+import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
 
 const NO_LOGS: never[] = [];
 
@@ -139,8 +140,8 @@ export default function Diario() {
 
   const pull = usePullRefresh(load);
   return (
-    <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1, backgroundColor: colors.bg }}>
-    <ScrollView refreshControl={<RefreshControl refreshing={pull.refreshing} onRefresh={pull.onRefresh} tintColor="#fff" colors={[colors.primary]} />} style={{ flex: 1, backgroundColor: colors.bg }} keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingBottom: insets.bottom + 40 }}>
+    <View style={{ flex: 1, backgroundColor: colors.bg }}>
+    <KeyboardAwareScrollView bottomOffset={24} refreshControl={<RefreshControl refreshing={pull.refreshing} onRefresh={pull.onRefresh} tintColor="#fff" colors={[colors.primary]} />} style={{ flex: 1, backgroundColor: colors.bg }} keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingBottom: insets.bottom + 40 }}>
       <View style={{ backgroundColor: HERO, paddingTop: insets.top + 12, paddingHorizontal: 24, paddingBottom: 88 }}>
         <Pressable accessibilityRole="button" onPress={() => router.back()} hitSlop={12} style={{ alignSelf: 'flex-start', paddingVertical: 8 }}>
           <Text style={{ fontSize: 17, fontWeight: '700', color: '#fff' }}>‹ Voltar</Text>
@@ -248,8 +249,8 @@ export default function Diario() {
           </View>
         )}
       </View>
-    </ScrollView>
-    </KeyboardAvoidingView>
+    </KeyboardAwareScrollView>
+    </View>
   );
 }
 

@@ -1,5 +1,6 @@
 import { Redirect } from 'expo-router';
 import { Tabs } from 'expo-router/js-tabs';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { CalendarIcon, HomeIcon, PillIcon, PulseIcon } from '../../components/icons';
 import { colors } from '../../components/ui';
 import { useAuth } from '../../lib/auth';
@@ -8,6 +9,7 @@ import { isStaff, useProfileAccess } from '../../lib/role';
 export default function TabsLayout() {
   const { session, loading } = useAuth();
   const { role } = useProfileAccess();
+  const insets = useSafeAreaInsets();
   if (!loading && !session) return <Redirect href="/login" />;
   if (isStaff(role)) return <Redirect href="/medico" />;
 
@@ -17,7 +19,11 @@ export default function TabsLayout() {
         tabBarActiveTintColor: colors.primary,
         tabBarInactiveTintColor: colors.muted,
         tabBarLabelStyle: { fontSize: 13, fontWeight: '600' },
-        tabBarStyle: { minHeight: 64, paddingTop: 6, borderTopColor: colors.border },
+        // Height set by hand: icons plus the larger labels need more room than
+        // the default bar, and the phone's navigation buttons (insets.bottom)
+        // come on top of that, so nothing slides under them.
+        tabBarStyle: { height: 66 + insets.bottom, paddingTop: 6, paddingBottom: insets.bottom + 6, borderTopColor: colors.border },
+        tabBarHideOnKeyboard: true,
         headerTitleStyle: { fontSize: 20, fontWeight: '700', color: colors.text },
         headerStyle: { backgroundColor: colors.bg },
         headerShadowVisible: false,

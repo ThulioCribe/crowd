@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { Alert, Pressable, ScrollView, Share, Switch, Text, TextInput, View } from 'react-native';
+import { Alert, Pressable, Share, Switch, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Button, colors, elevated } from '../components/ui';
 import { useAuth } from '../lib/auth';
@@ -10,6 +10,7 @@ import { clearUserCache } from '../lib/cache';
 import { setSharing, useProfileAccess } from '../lib/role';
 import { supabase } from '../lib/supabase';
 import { unregisterClinicPush } from '../lib/push';
+import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
 
 const HERO = '#9E1B2D';
 const TABLES = [
@@ -97,7 +98,7 @@ export default function Privacidade() {
   }
 
   return (
-    <ScrollView style={{ flex: 1, backgroundColor: colors.bg }} keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingBottom: insets.bottom + 40 }}>
+    <KeyboardAwareScrollView bottomOffset={24} style={{ flex: 1, backgroundColor: colors.bg }} keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingBottom: insets.bottom + 40 }}>
       <View style={{ backgroundColor: HERO, paddingTop: insets.top + 12, paddingHorizontal: 24, paddingBottom: 88 }}>
         <Pressable accessibilityRole="button" onPress={() => router.back()} hitSlop={12} style={{ alignSelf: 'flex-start', paddingVertical: 8 }}>
           <Text style={{ fontSize: 17, fontWeight: '700', color: '#fff' }}>‹ Voltar</Text>
@@ -194,7 +195,7 @@ export default function Privacidade() {
           <Button variant="danger" title="Apagar minha conta" onPress={askDelete} loading={deleting} disabled={confirmText.trim().toUpperCase() !== 'APAGAR'} />
         </View>
       </View>
-    </ScrollView>
+    </KeyboardAwareScrollView>
   );
 }
 

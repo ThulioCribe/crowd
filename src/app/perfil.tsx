@@ -1,11 +1,12 @@
 import { router } from 'expo-router';
 import { useEffect, useState, type ComponentProps, type ReactNode } from 'react';
-import { ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Pressable, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Button, colors } from '../components/ui';
 import { useAuth } from '../lib/auth';
 import { supabase } from '../lib/supabase';
 import { buzz } from '../components/toast';
+import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
 
 type Profile = {
   full_name: string;
@@ -151,8 +152,8 @@ export default function Perfil() {
   }
 
   return (
-    <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1, backgroundColor: colors.bg }}>
-      <ScrollView
+    <View style={{ flex: 1, backgroundColor: colors.bg }}>
+      <KeyboardAwareScrollView bottomOffset={24}
         keyboardShouldPersistTaps="handled"
         contentContainerStyle={{ padding: 20, paddingTop: insets.top + 16, paddingBottom: insets.bottom + 32, gap: 18 }}
       >
@@ -231,8 +232,8 @@ export default function Perfil() {
             <Button title="Salvar dados" onPress={save} loading={busy} />
           </>
         )}
-      </ScrollView>
-    </KeyboardAvoidingView>
+      </KeyboardAwareScrollView>
+    </View>
   );
 }
 

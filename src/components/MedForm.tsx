@@ -1,10 +1,11 @@
 import { useEffect, useState, type ComponentProps } from 'react';
-import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import { Modal, Platform, Pressable, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { COMMON_MEDS, searchMeds } from '../lib/medCatalog';
 import { parseTime } from '../lib/reminders';
 import type { Medication } from '../lib/supabase';
 import { Button, colors } from './ui';
+import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
 
 export type MedDraft = {
   name: string;
@@ -104,7 +105,7 @@ export function MedForm({
 
   return (
     <Modal visible={visible} animationType="slide" presentationStyle="pageSheet" onRequestClose={onClose}>
-      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1, backgroundColor: colors.bg }}>
+      <View style={{ flex: 1, backgroundColor: colors.bg }}>
         <View
           style={{
             flexDirection: 'row',
@@ -137,7 +138,7 @@ export function MedForm({
           <View style={{ width: 96 }} />
         </View>
 
-        <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 20, paddingBottom: insets.bottom + 32, gap: 18 }}>
+        <KeyboardAwareScrollView bottomOffset={24} keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 20, paddingBottom: insets.bottom + 32, gap: 18 }}>
           <View style={{ gap: 10 }}>
             <Field label="Nome do remédio" value={name} onChangeText={setName} placeholder="Digite ou escolha abaixo" autoCapitalize="words" />
             {suggestions.length > 0 && (
@@ -276,8 +277,8 @@ export function MedForm({
           <Text style={{ fontSize: 13, lineHeight: 19, color: colors.muted, textAlign: 'center' }}>
             Não mude dose nem horário por conta própria. Siga a receita do seu médico.
           </Text>
-        </ScrollView>
-      </KeyboardAvoidingView>
+        </KeyboardAwareScrollView>
+      </View>
     </Modal>
   );
 }

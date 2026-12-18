@@ -1,6 +1,6 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, Linking, Pressable, ScrollView, Text, View } from 'react-native';
+import { ActivityIndicator, Linking, Pressable, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { CarePlanEditor } from '../../components/clinic/CarePlanEditor';
 import { DocumentsPanel } from '../../components/clinic/DocumentsPanel';
@@ -18,6 +18,7 @@ import {
   type MedicationLog,
   type PressureReading,
 } from '../../lib/supabase';
+import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
 
 const HERO = '#9E1B2D';
 const DAY = 86400000;
@@ -103,7 +104,7 @@ export default function Paciente() {
     .join(' · ');
 
   return (
-    <ScrollView style={{ flex: 1, backgroundColor: colors.bg }} contentContainerStyle={{ paddingBottom: insets.bottom + 40 }}>
+    <KeyboardAwareScrollView bottomOffset={24} style={{ flex: 1, backgroundColor: colors.bg }} contentContainerStyle={{ paddingBottom: insets.bottom + 40 }}>
       <View style={{ backgroundColor: HERO, paddingTop: insets.top + 12, paddingHorizontal: 24, paddingBottom: 84 }}>
         <Pressable accessibilityRole="button" onPress={() => router.back()} hitSlop={12} style={{ alignSelf: 'flex-start', paddingVertical: 8 }}>
           <Text style={{ fontSize: 17, fontWeight: '700', color: '#fff' }}>‹ Pacientes</Text>
@@ -261,7 +262,7 @@ export default function Paciente() {
           )}
         </View>
       </View>
-    </ScrollView>
+    </KeyboardAwareScrollView>
   );
 }
 

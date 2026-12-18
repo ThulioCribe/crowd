@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { KeyboardAvoidingView, Platform, Pressable, RefreshControl, ScrollView, Text, TextInput, View } from 'react-native';
+import { Pressable, RefreshControl, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { CachedNote, LoadError, SkeletonCard } from '../components/feedback';
 import { Button, colors, elevated } from '../components/ui';
@@ -10,6 +10,7 @@ import { activeNotices, DOC_KIND_LABEL, openDocument, REQUEST_KIND_LABEL, REQUES
 import { supabase, type CarePlan, type ClinicDocument, type ClinicNotice, type PatientRequest } from '../lib/supabase';
 import { must, useLoad, usePullRefresh } from '../lib/useLoad';
 import { buzz } from '../components/toast';
+import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
 
 const HERO = '#9E1B2D';
 
@@ -60,8 +61,8 @@ export default function Consultorio() {
 
   const pull = usePullRefresh(remote.reload);
   return (
-    <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1, backgroundColor: colors.bg }}>
-    <ScrollView refreshControl={<RefreshControl refreshing={pull.refreshing} onRefresh={pull.onRefresh} tintColor="#fff" colors={[colors.primary]} />} style={{ flex: 1, backgroundColor: colors.bg }} keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingBottom: insets.bottom + 40 }}>
+    <View style={{ flex: 1, backgroundColor: colors.bg }}>
+    <KeyboardAwareScrollView bottomOffset={24} refreshControl={<RefreshControl refreshing={pull.refreshing} onRefresh={pull.onRefresh} tintColor="#fff" colors={[colors.primary]} />} style={{ flex: 1, backgroundColor: colors.bg }} keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingBottom: insets.bottom + 40 }}>
       <View style={{ backgroundColor: HERO, paddingTop: insets.top + 12, paddingHorizontal: 24, paddingBottom: 84 }}>
         <Pressable accessibilityRole="button" onPress={() => router.back()} hitSlop={12} style={{ alignSelf: 'flex-start', paddingVertical: 8 }}>
           <Text style={{ fontSize: 17, fontWeight: '700', color: '#fff' }}>‹ Voltar</Text>
@@ -218,8 +219,8 @@ export default function Consultorio() {
           </>
         )}
       </View>
-    </ScrollView>
-    </KeyboardAvoidingView>
+    </KeyboardAwareScrollView>
+    </View>
   );
 }
 

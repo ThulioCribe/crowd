@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState, type ComponentProps, type ReactNode, type RefObject } from 'react';
-import { ActivityIndicator, Alert, Pressable, RefreshControl, ScrollView, Text, TextInput, View, type TextInputInstance } from 'react-native';
+import { ActivityIndicator, Alert, Pressable, RefreshControl, Text, TextInput, View, type TextInputInstance } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { CachedNote, LoadError, SkeletonCard } from '../../components/feedback';
 import { PressureChart } from '../../components/PressureChart';
@@ -11,6 +11,7 @@ import { shareReportPdf } from '../../lib/reportPdf';
 import { supabase, type PressureReading } from '../../lib/supabase';
 import { must, useLoad } from '../../lib/useLoad';
 import { buzz } from '../../components/toast';
+import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
 
 const HERO = '#9E1B2D';
 const DAY = 24 * 60 * 60 * 1000;
@@ -204,7 +205,7 @@ export default function Pressao() {
   }, [readings]);
 
   return (
-    <ScrollView
+    <KeyboardAwareScrollView bottomOffset={24}
       style={{ flex: 1, backgroundColor: colors.bg }}
       keyboardShouldPersistTaps="handled"
       contentContainerStyle={{ paddingBottom: 32 }}
@@ -422,7 +423,7 @@ export default function Pressao() {
           <Text style={{ fontSize: 13, color: colors.muted, textAlign: 'center' }}>Toque e segure uma medição para excluir.</Text>
         )}
       </View>
-    </ScrollView>
+    </KeyboardAwareScrollView>
   );
 }
 

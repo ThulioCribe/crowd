@@ -1,11 +1,12 @@
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, Linking, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Linking, Pressable, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { SvgXml } from 'react-native-svg';
 import { Button, colors, elevated } from '../components/ui';
 import { supabase } from '../lib/supabase';
 import { unregisterClinicPush } from '../lib/push';
+import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
 
 const HERO = '#9E1B2D';
 
@@ -59,7 +60,7 @@ export default function Verificacao() {
   }
 
   return (
-    <ScrollView style={{ flex: 1, backgroundColor: colors.bg }} keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingBottom: insets.bottom + 40 }}>
+    <KeyboardAwareScrollView bottomOffset={24} style={{ flex: 1, backgroundColor: colors.bg }} keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingBottom: insets.bottom + 40 }}>
       <View style={{ backgroundColor: HERO, paddingTop: insets.top + 24, paddingHorizontal: 24, paddingBottom: 32 }}>
         <Text style={{ fontSize: 13, fontWeight: '800', color: 'rgba(255,255,255,0.8)', letterSpacing: 0.8 }}>ÁREA DO CONSULTÓRIO</Text>
         <Text style={{ marginTop: 8, fontSize: 28, fontWeight: '800', color: '#fff', letterSpacing: -0.5 }}>Verificação em duas etapas</Text>
@@ -117,7 +118,7 @@ export default function Verificacao() {
           Perdeu o celular com o autenticador? Peça ao administrador do app para redefinir a verificação.
         </Text>
       </View>
-    </ScrollView>
+    </KeyboardAwareScrollView>
   );
 }
 

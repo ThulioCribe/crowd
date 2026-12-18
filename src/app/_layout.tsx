@@ -3,6 +3,7 @@ import * as Notifications from 'expo-notifications';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
 import { AppState, Pressable, Text, View } from 'react-native';
+import { KeyboardProvider } from 'react-native-keyboard-controller';
 import { ConnectionBanner } from '../components/feedback';
 import { ToastHost } from '../components/toast';
 import { colors } from '../components/ui';
@@ -70,6 +71,7 @@ function OfflineSync() {
 
 export default function RootLayout() {
   return (
+    <KeyboardProvider>
     <AuthProvider>
       <StatusBar style="dark" />
       <OfflineSync />
@@ -93,5 +95,6 @@ export default function RootLayout() {
         <ToastHost />
       </View>
     </AuthProvider>
+    </KeyboardProvider>
   );
 }

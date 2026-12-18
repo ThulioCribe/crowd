@@ -1,10 +1,7 @@
 import { router } from 'expo-router';
 import { useState, type ReactNode } from 'react';
 import {
-  KeyboardAvoidingView,
-  Platform,
   Pressable,
-  ScrollView,
   Text,
   TextInput,
   View,
@@ -16,6 +13,7 @@ import { Button, colors, elevated } from '../components/ui';
 import { clinic } from '../lib/clinic';
 import { TERMS_VERSION } from '../lib/legal';
 import { isSupabaseConfigured, supabase } from '../lib/supabase';
+import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
 
 const HERO = '#9E1B2D';
 
@@ -101,8 +99,8 @@ export default function Login() {
     .join('');
 
   return (
-    <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1, backgroundColor: colors.bg }}>
-      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ flexGrow: 1, paddingBottom: insets.bottom + 24 }}>
+    <View style={{ flex: 1, backgroundColor: colors.bg }}>
+      <KeyboardAwareScrollView bottomOffset={24} keyboardShouldPersistTaps="handled" contentContainerStyle={{ flexGrow: 1, paddingBottom: insets.bottom + 24 }}>
         {/* Hero */}
         <View style={{ backgroundColor: HERO, paddingTop: insets.top + 36, paddingBottom: 84, paddingHorizontal: 24, overflow: 'hidden' }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
@@ -240,8 +238,8 @@ export default function Login() {
             O Ritmo não substitui a consulta médica. Em emergência, ligue 192 (SAMU).
           </Text>
         </View>
-      </ScrollView>
-    </KeyboardAvoidingView>
+      </KeyboardAwareScrollView>
+    </View>
   );
 }
 

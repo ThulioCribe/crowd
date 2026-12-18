@@ -1,6 +1,6 @@
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Pressable, RefreshControl, ScrollView, Text, TextInput, View } from 'react-native';
+import { Pressable, RefreshControl, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ClinicAgendaPanel } from '../components/clinic/ClinicAgendaPanel';
 import { NoticesPanel } from '../components/clinic/NoticesPanel';
@@ -16,6 +16,7 @@ import { logAccess } from '../lib/accessLog';
 import { useProfileAccess } from '../lib/role';
 import { supabase } from '../lib/supabase';
 import { unregisterClinicPush } from '../lib/push';
+import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
 
 const HERO = '#9E1B2D';
 const DAY = 86400000;
@@ -87,7 +88,7 @@ export default function Medico() {
   }
 
   return (
-    <ScrollView
+    <KeyboardAwareScrollView bottomOffset={24}
       style={{ flex: 1, backgroundColor: colors.bg }}
       keyboardShouldPersistTaps="handled"
       contentContainerStyle={{ paddingBottom: insets.bottom + 32 }}
@@ -227,7 +228,7 @@ export default function Medico() {
         </>
         )}
       </View>
-    </ScrollView>
+    </KeyboardAwareScrollView>
   );
 }
 
