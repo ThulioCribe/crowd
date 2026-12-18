@@ -1,7 +1,8 @@
 import { router } from 'expo-router';
-import { useState, type ReactNode } from 'react';
+import { useRef, useState, type ComponentRef, type ReactNode, type Ref } from 'react';
 import {
   Image,
+  Keyboard,
   Pressable,
   Text,
   TextInput,
@@ -15,6 +16,8 @@ import { clinic } from '../lib/clinic';
 import { TERMS_VERSION } from '../lib/legal';
 import { isSupabaseConfigured, supabase } from '../lib/supabase';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
+
+type TextInputHandle = ComponentRef<typeof TextInput>;
 
 const HERO = '#9E1B2D';
 
@@ -33,6 +36,8 @@ export default function Login() {
   const [mode, setMode] = useState<'entrar' | 'cadastrar'>('entrar');
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
+  const emailRef = useRef<TextInputHandle>(null);
+  const passwordRef = useRef<TextInputHandle>(null);
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [acceptTerms, setAcceptTerms] = useState(false);
@@ -40,6 +45,7 @@ export default function Login() {
   const [message, setMessage] = useState<{ kind: 'error' | 'info'; text: string } | null>(null);
 
   async function submit() {
+    Keyboard.dismiss();
     setMessage(null);
     if (mode === 'cadastrar' && !acceptTerms) {
       setMessage({ kind: 'error', text: 'Para criar a conta, aceite os termos de uso e a política de privacidade.' });
@@ -164,13 +170,30 @@ export default function Login() {
             )}
 
             {mode === 'cadastrar' && (
-              <Input label="Nome completo" value={name} onChangeText={setName} autoComplete="name" textContentType="name" autoCapitalize="words" placeholder="Como está na sua identidade" />
+              <Input
+                label="Nome completo"
+                value={name}
+                onChangeText={setName}
+                autoComplete="name"
+                textContentType="name"
+                autoCapitalize="words"
+                placeholder="Como está na sua identidade"
+                returnKeyType="next"
+                submitBehavior="submit"
+                onSubmitEditing={() => emailRef.current?.focus()}
+              />
             )}
             <Input
               label="E-mail"
+              inputRef={emailRef}
               value={email}
-              onChangeText={setEmail}
+              onChangeText={(t) => setEmail(t.replace(/\s/g, ''))}
               autoCapitalize="none"
+              autoCorrect={false}
+              spellCheck={false}
+              returnKeyType="next"
+              submitBehavior="submit"
+              onSubmitEditing={() => passwordRef.current?.focus()}
               autoComplete="email"
               textContentType="emailAddress"
               keyboardType="email-address"
@@ -178,7 +201,11 @@ export default function Login() {
             />
             <Input
               label="Senha"
+              inputRef={passwordRef}
               value={password}
+              autoCapitalize="none"
+              autoCorrect={false}
+              spellCheck={false}
               onChangeText={setPassword}
               secureTextEntry={!showPassword}
               autoComplete={mode === 'entrar' ? 'current-password' : 'new-password'}
@@ -187,7 +214,7 @@ export default function Login() {
               onSubmitEditing={submit}
               returnKeyType="go"
               trailing={
-                <Pressable onPress={() => setShowPassword((v) => !v)} hitSlop={10} accessibilityRole="button">
+                <Pressable onPress={() => setShowPassword((v) => !v)} hitSlop={10} accessibilityRole="button" accessibilityLabel={showPassword ? 'Ocultar a senha' : 'Mostrar a senha'}>
                   <Text style={{ fontSize: 15, fontWeight: '700', color: colors.primary }}>{showPassword ? 'Ocultar' : 'Mostrar'}</Text>
                 </Pressable>
               }
@@ -259,7 +286,7 @@ export default function Login() {
 
 const card = elevated(20, 20);
 
-function Input({ label, trailing, ...props }: TextInputProps & { label: string; trailing?: ReactNode }) {
+function Input({ label, trailing, inputRef, ...props }: TextInputProps & { label: string; trailing?: ReactNode; inputRef?: Ref<TextInputHandle> }) {
   const [focused, setFocused] = useState(false);
   return (
     <View style={{ gap: 6 }}>
@@ -278,6 +305,8 @@ function Input({ label, trailing, ...props }: TextInputProps & { label: string; 
       >
         <TextInput
           {...props}
+          ref={inputRef}
+          accessibilityLabel={props.accessibilityLabel ?? label}
           onFocus={(e) => {
             setFocused(true);
             props.onFocus?.(e);
