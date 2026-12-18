@@ -1,6 +1,7 @@
 import { router } from 'expo-router';
 import { useState, type ReactNode } from 'react';
 import {
+  Image,
   Pressable,
   Text,
   TextInput,
@@ -102,7 +103,16 @@ export default function Login() {
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
       <KeyboardAwareScrollView bottomOffset={24} keyboardShouldPersistTaps="handled" contentContainerStyle={{ flexGrow: 1, paddingBottom: insets.bottom + 24 }}>
         {/* Hero */}
-        <View style={{ backgroundColor: HERO, paddingTop: insets.top + 36, paddingBottom: 84, paddingHorizontal: 24, overflow: 'hidden' }}>
+        <View style={{ backgroundColor: HERO, paddingTop: insets.top + 14, paddingBottom: 84, paddingHorizontal: 24, overflow: 'hidden' }}>
+          {/* Developer credit: CRIB.CO (the app developer) */}
+          <View
+            accessible
+            accessibilityLabel="Criado por CRIB.CO"
+            style={{ flexDirection: 'row', alignItems: 'center', gap: 8, alignSelf: 'flex-start', opacity: 0.75, marginBottom: 18 }}
+          >
+            <Image source={require('../../assets/cribco-logo-white.png')} style={{ width: 34, height: 34 }} resizeMode="contain" />
+            <Text style={{ fontSize: 13, fontWeight: '600', color: '#fff', letterSpacing: 0.4 }}>Criado por CRIB.CO</Text>
+          </View>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
             <LogoMark />
             <Text style={{ fontSize: 34, fontWeight: '800', color: '#fff', letterSpacing: -0.5 }}>Ritmo</Text>
