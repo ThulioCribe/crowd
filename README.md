@@ -124,18 +124,13 @@ Os dados de saúde são dados sensíveis. Antes de lançar o app, ele precisa de
 
 ## Recuperação de senha
 
-O app recupera a senha por **código enviado por e-mail**. Ele não usa link, então funciona tanto no Expo Go quanto no app instalado. Para o código chegar, o modelo do e-mail no Supabase precisa mostrá-lo. Para configurar, siga estes passos:
+O app recupera a senha por **código enviado por e-mail**. Ele não usa link, então funciona tanto no Expo Go quanto no app instalado. Para o código chegar, o modelo do e-mail no Supabase precisa mostrá-lo (`{{ .Token }}`). Sem isso, ninguém consegue criar uma senha nova. Para configurar, uma vez só:
 
 1. No Supabase, abra **Authentication → Emails → Reset Password**.
-2. Use o assunto: `Ritmo: seu código para criar uma nova senha`.
-3. Use este corpo:
+2. Em **Subject**, use: `Seu código para criar uma nova senha no Ritmo`.
+3. Em **Body**, apague o que estiver lá e cole o conteúdo de `supabase/templates/recuperar-senha.html`. Salve.
 
-```html
-<h2>Recuperar senha do Ritmo</h2>
-<p>Use este código no aplicativo para criar uma nova senha:</p>
-<p style="font-size:28px;font-weight:bold;letter-spacing:6px">{{ .Token }}</p>
-<p>O código vale por pouco tempo. Se você não pediu a troca de senha, ignore este e-mail.</p>
-```
+Para testar, toque em "Esqueci a senha" no app com uma conta de teste e veja se o e-mail chega com o código de números.
 
 ## Consultas marcadas pelo consultório (Google Agenda)
 
@@ -223,16 +218,15 @@ update public.profiles set role = 'secretary' where email = 'EMAIL_DA_SECRETARIA
 
 ## Qualidade e publicação
 
-- **Lint:** rode `npm run lint`, que usa a configuração oficial do Expo (`eslint.config.js`). Hoje ele passa sem erros, mas mostra 36 avisos das regras novas do React (`purity`, `refs`, `set-state-in-effect`). São padrões antigos do app, para corrigir tela por tela e testar no celular.
+- **Lint:** rode `npm run lint`, que usa a configuração oficial do Expo (`eslint.config.js`). Hoje ele passa sem erros, mas mostra 35 avisos das regras novas do React (`purity`, `refs`, `set-state-in-effect`). São padrões antigos do app, para corrigir tela por tela e testar no celular.
 - **Testes automáticos:** rode `npm test`. Eles cobrem a classificação da pressão, os alertas do médico, a adesão aos remédios, a busca de remédios e a codificação usada na criptografia.
 - **Erros no celular:** quando o app trava ou dá erro, isso é registrado na tabela `app_errors`, que você vê em Supabase > Table Editor. O paciente vê uma tela "Algo deu errado", com o botão "Tentar de novo".
 - **Lembretes:** são reprogramados sempre que o app abre ou volta para a tela, no máximo a cada 30 minutos.
 - **Google Agenda:** a função lê a agenda do Google no máximo a cada 5 minutos e reaproveita essa leitura para todos os pacientes.
-- **Build e lojas:** o `eas.json` já está pronto, com os perfis development, preview e production. Antes do primeiro build, uma vez só:
+- **Build e lojas:** o `eas.json` já está pronto, com os perfis development, preview e production, e o projeto já está ligado ao EAS (`@cribe/ritmo`), então não precisa rodar `eas init` de novo. No computador, com o projeto aberto:
   ```bash
   npx eas-cli@latest login
-  npx eas-cli@latest init        # liga o projeto à sua conta Expo
-  npx eas-cli@latest build --profile preview --platform android   # APK para testar
-  npx eas-cli@latest build --profile production --platform all    # versões para as lojas
+  npx eas-cli@latest build --profile preview --platform android      # APK para testar no celular
+  npx eas-cli@latest build --profile production --platform android   # versão para a Google Play
   ```
-  O app usa bibliotecas nativas novas, como o cofre seguro e o calendário. Por isso, o teste completo deve ser feito numa build de preview, não no Expo Go.
+  Para os avisos no Android, o EAS precisa da variável de arquivo `GOOGLE_SERVICES_JSON` e da chave FCM V1 (veja "Avisos do consultório no celular"). O app usa bibliotecas nativas novas, como o cofre seguro e o calendário. Por isso, o teste completo deve ser feito numa build de preview, não no Expo Go.
