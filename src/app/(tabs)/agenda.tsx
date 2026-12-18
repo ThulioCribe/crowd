@@ -6,6 +6,7 @@ import { CachedNote, LoadError, SkeletonCard } from '../../components/feedback';
 import { dayKey, MonthCalendar } from '../../components/MonthCalendar';
 import { Button, colors, elevated } from '../../components/ui';
 import { useAuth } from '../../lib/auth';
+import { appointmentMessage, clinicWhatsappUrl } from '../../lib/clinicWhatsapp';
 import { syncAppointmentReminders } from '../../lib/reminders';
 import { supabase, type Appointment } from '../../lib/supabase';
 import { must, useLoad } from '../../lib/useLoad';
@@ -411,6 +412,7 @@ function ApptForm({
   onSave: (d: Omit<Appointment, 'id' | 'user_id' | 'done' | 'created_at' | 'source' | 'external_id'>) => Promise<string | null>;
 }) {
   const insets = useSafeAreaInsets();
+  const { session } = useAuth();
   const [kind, setKind] = useState<Appointment['kind']>('consulta');
   const [title, setTitle] = useState('');
   const [date, setDate] = useState('');
@@ -454,6 +456,20 @@ function ApptForm({
   function quickDay(offset: number) {
     const d = new Date(Date.now() + offset * 86400000);
     setDate(`${pad(d.getDate())}/${pad(d.getMonth() + 1)}/${d.getFullYear()}`);
+  }
+
+  async function sendWhatsapp() {
+    setError(null);
+    if (!title.trim()) return setError('Escolha ou escreva o que é.');
+    if (!parseDateTime(date, time)) return setError('Escolha a data e o horário que você prefere.');
+    const text = appointmentMessage({ kind, title, date, time, location, notes, patientName: String(session?.user.user_metadata?.full_name ?? '') });
+    const url = clinicWhatsappUrl(text);
+    if (!url) return;
+    try {
+      await Linking.openURL(url);
+    } catch {
+      setError('Não foi possível abrir o WhatsApp. Verifique se ele está instalado.');
+    }
   }
 
   async function submit() {
@@ -569,6 +585,21 @@ function ApptForm({
             </View>
           )}
           <Button title={initial ? 'Salvar alterações' : 'Salvar e ativar lembretes'} onPress={submit} loading={busy} />
+          {!initial && clinicWhatsappUrl('') && (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Enviar estes dados ao consultório pelo WhatsApp"
+              onPress={sendWhatsapp}
+              style={({ pressed }) => ({ minHeight: 54, borderRadius: 14, borderWidth: 2, borderColor: '#1E8E4F', backgroundColor: pressed ? '#E3F4EA' : '#fff', alignItems: 'center', justifyContent: 'center', paddingHorizontal: 16 })}
+            >
+              <Text style={{ fontSize: 17, fontWeight: '700', color: '#1E7A45', textAlign: 'center' }}>Enviar ao consultório pelo WhatsApp</Text>
+            </Pressable>
+          )}
+          {!initial && clinicWhatsappUrl('') && (
+            <Text style={{ fontSize: 14, lineHeight: 20, color: colors.muted, textAlign: 'center' }}>
+              Abre o WhatsApp com a mensagem pronta. O consultório confirma o horário com você.
+            </Text>
+          )}
         </KeyboardAwareScrollView>
       </View>
     </Modal>

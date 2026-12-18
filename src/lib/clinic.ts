@@ -5,6 +5,8 @@ export const clinic = {
   specialty: 'Cardiologista',
   crm: 'CRM 52606/MG',
   rqe: '70746', // Cardiologia
+  /** Clinic WhatsApp with area code, digits only (e.g. '31999998888'). Empty hides the WhatsApp buttons. */
+  whatsapp: '',
 };
 
 export const doctorLine = `${clinic.doctorName} · ${clinic.specialty}`;
