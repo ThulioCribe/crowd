@@ -5,6 +5,7 @@ import { AppState, Pressable, Text, View } from 'react-native';
 import { KeyboardProvider } from 'react-native-keyboard-controller';
 import { ConnectionBanner } from '../components/feedback';
 import { StatusBarShield } from '../components/StatusBarShield';
+import { SystemNavBar } from '../components/SystemNavBar';
 import { ToastHost } from '../components/toast';
 import { colors } from '../components/ui';
 import { AuthProvider, useAuth } from '../lib/auth';
@@ -94,6 +95,7 @@ export default function RootLayout() {
           <Stack.Screen name="(tabs)" />
         </Stack>
         <StatusBarShield />
+        <SystemNavBar />
         <ConnectionBanner />
         <ToastHost />
       </View>
