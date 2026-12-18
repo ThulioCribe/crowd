@@ -3,6 +3,7 @@ import { requireOptionalNativeModule } from 'expo';
 
 type ClinicShareModule = {
   sendFileToWhatsapp(fileUrl: string, fileName: string, phone: string, mimeType: string, text: string | null): Promise<string | null>;
+  saveFileAs(fileUrl: string, fileName: string, mimeType: string): Promise<boolean>;
 };
 
 // Só existe no Android e só depois de uma build nova (não está no Expo Go).
@@ -22,4 +23,16 @@ export async function sendFileToWhatsapp(fileUrl: string, fileName: string, phon
   } catch {
     return false;
   }
+}
+
+/** true quando este aparelho mostra o "Salvar como" do Android. */
+export const canSaveFileAs = native != null;
+
+/**
+ * Abre o "Salvar como" do Android com o nome do arquivo preenchido.
+ * 'saved' se salvou, 'cancelled' se o paciente desistiu, 'unavailable' se não dá neste aparelho.
+ */
+export async function saveFileAs(fileUrl: string, fileName: string, mimeType: string): Promise<'saved' | 'cancelled' | 'unavailable'> {
+  if (!native) return 'unavailable';
+  return (await native.saveFileAs(fileUrl, fileName, mimeType)) ? 'saved' : 'cancelled';
 }

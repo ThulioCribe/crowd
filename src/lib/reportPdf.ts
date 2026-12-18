@@ -1,6 +1,6 @@
 import * as Print from 'expo-print';
 import * as Sharing from 'expo-sharing';
-import { canSendFileToWhatsapp, sendFileToWhatsapp } from '../../modules/clinic-share';
+import { canSendFileToWhatsapp, saveFileAs, sendFileToWhatsapp } from '../../modules/clinic-share';
 import { localDate } from './adherence';
 import { clinicWhatsappNumber, reportFileName, reportMessage } from './clinicWhatsapp';
 import { reportHtml } from './report';
@@ -83,6 +83,19 @@ export async function sendReportToClinic(opts: ReportOptions): Promise<'whatsapp
     );
     if (sent) return 'whatsapp';
   }
+  await openShareSheet(uri);
+  return 'share-sheet';
+}
+
+/**
+ * Builds the PDF and saves it on the phone. On Android it opens the system
+ * "Save as" with the file name filled in (the patient picks Downloads). Where
+ * that is not available (iPhone) the share sheet has "Save to Files".
+ */
+export async function saveReportPdf(opts: ReportOptions): Promise<'saved' | 'cancelled' | 'share-sheet'> {
+  const { uri, patientName } = await buildReportPdf(opts);
+  const result = await saveFileAs(uri, reportFileName(patientName, localDate(new Date())), 'application/pdf');
+  if (result !== 'unavailable') return result;
   await openShareSheet(uri);
   return 'share-sheet';
 }

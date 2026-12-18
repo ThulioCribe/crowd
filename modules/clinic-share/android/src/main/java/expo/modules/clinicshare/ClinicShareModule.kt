@@ -1,11 +1,13 @@
 package expo.modules.clinicshare
 
+import android.app.Activity
 import android.content.ActivityNotFoundException
 import android.content.ClipData
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import androidx.core.content.FileProvider
+import expo.modules.kotlin.Promise
 import expo.modules.kotlin.exception.Exceptions
 import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.modules.ModuleDefinition
@@ -18,6 +20,9 @@ import java.io.File
 class ClinicShareModule : Module() {
   private val context: Context
     get() = appContext.reactContext ?: throw Exceptions.ReactContextLost()
+
+  // "Salvar como" em andamento: o arquivo a copiar e quem espera a resposta.
+  private var pendingSave: Pair<File, Promise>? = null
 
   override fun definition() = ModuleDefinition {
     Name("ClinicShare")
@@ -58,5 +63,50 @@ class ClinicShareModule : Module() {
       }
       return@AsyncFunction null
     }
+
+    // Abre o "Salvar como" do Android (já com o nome do arquivo). O paciente
+    // escolhe a pasta, normalmente Downloads. Resolve true se salvou.
+    AsyncFunction("saveFileAs") { fileUrl: String, fileName: String, mimeType: String, promise: Promise ->
+      if (pendingSave != null) {
+        promise.resolve(false)
+        return@AsyncFunction
+      }
+      val path = Uri.parse(fileUrl).path ?: throw IllegalArgumentException("Arquivo inválido")
+      val intent = Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
+        addCategory(Intent.CATEGORY_OPENABLE)
+        type = mimeType
+        putExtra(Intent.EXTRA_TITLE, fileName)
+      }
+      pendingSave = File(path) to promise
+      try {
+        appContext.throwingActivity.startActivityForResult(intent, SAVE_REQUEST_CODE)
+      } catch (e: ActivityNotFoundException) {
+        pendingSave = null
+        promise.resolve(false)
+      }
+    }
+
+    OnActivityResult { _, payload ->
+      if (payload.requestCode != SAVE_REQUEST_CODE) return@OnActivityResult
+      val (source, promise) = pendingSave ?: return@OnActivityResult
+      pendingSave = null
+      val target = payload.data?.data
+      if (payload.resultCode != Activity.RESULT_OK || target == null) {
+        promise.resolve(false)
+        return@OnActivityResult
+      }
+      try {
+        context.contentResolver.openOutputStream(target)?.use { out ->
+          source.inputStream().use { it.copyTo(out) }
+        } ?: throw IllegalStateException("Não foi possível abrir o destino")
+        promise.resolve(true)
+      } catch (e: Exception) {
+        promise.reject("ERR_SAVE", "Não foi possível salvar o arquivo", e)
+      }
+    }
+  }
+
+  companion object {
+    private const val SAVE_REQUEST_CODE = 7311
   }
 }

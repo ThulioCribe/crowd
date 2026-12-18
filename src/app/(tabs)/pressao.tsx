@@ -7,7 +7,8 @@ import { Button, colors, elevated } from '../../components/ui';
 import { useAuth } from '../../lib/auth';
 import { classifyPressure, isPlausibleReading } from '../../lib/pressure';
 import { newId, useQueue, writeOrQueue } from '../../lib/offlineQueue';
-import { canSendReportToClinic, sendReportToClinic, shareReportPdf } from '../../lib/reportPdf';
+import { canSendReportToClinic, saveReportPdf, sendReportToClinic, shareReportPdf } from '../../lib/reportPdf';
+import { ReportSheet, type ReportDestination } from '../../components/ReportSheet';
 import { supabase, type PressureReading } from '../../lib/supabase';
 import { must, useLoad } from '../../lib/useLoad';
 import { buzz } from '../../components/toast';
@@ -61,6 +62,7 @@ export default function Pressao() {
   const [showTips, setShowTips] = useState(false);
   const [showLegend, setShowLegend] = useState(false);
   const [reporting, setReporting] = useState(false);
+  const [reportSheet, setReportSheet] = useState(false);
   const diaRef = useRef<TextInputInstance>(null);
   const pulseRef = useRef<TextInputInstance>(null);
 
@@ -165,27 +167,11 @@ export default function Pressao() {
       setMessage({ kind: 'error', text: 'Ainda não há medições para enviar. Registre a primeira acima.' });
       return;
     }
-    if (!canSendReportToClinic) {
-      askPeriod('share');
-      return;
-    }
-    Alert.alert('Relatório para o médico', 'O app cria um PDF com médias, gráfico, remédios e todas as medições. Para onde enviar?', [
-      { text: 'WhatsApp do consultório', onPress: () => askPeriod('clinic') },
-      { text: 'Outro app', onPress: () => askPeriod('share') },
-      { text: 'Cancelar', style: 'cancel' },
-    ]);
+    setReportSheet(true);
   }
 
-  function askPeriod(to: 'clinic' | 'share') {
-    const intro = to === 'clinic' ? 'O WhatsApp abre na conversa do consultório com o PDF pronto. Qual período?' : 'O app cria um PDF com médias, gráfico, remédios e todas as medições. Qual período?';
-    Alert.alert('Relatório para o médico', intro, [
-      { text: 'Últimos 30 dias', onPress: () => makeReport(30, to) },
-      { text: 'Últimos 90 dias', onPress: () => makeReport(90, to) },
-      { text: 'Cancelar', style: 'cancel' },
-    ]);
-  }
-
-  async function makeReport(days: number, to: 'clinic' | 'share') {
+  async function makeReport(days: number, to: ReportDestination) {
+    setReportSheet(false);
     if (!session || reporting) return;
     const inPeriod = readings.filter((r) => Date.now() - new Date(r.measured_at).getTime() <= days * DAY);
     if (inPeriod.length === 0) {
@@ -203,6 +189,12 @@ export default function Pressao() {
       if (to === 'clinic') {
         const via = await sendReportToClinic(opts);
         if (via === 'whatsapp') setMessage({ kind: 'info', text: 'Confira no WhatsApp e toque em enviar para o consultório receber o PDF.' });
+      } else if (to === 'save') {
+        const saved = await saveReportPdf(opts);
+        if (saved === 'saved') {
+          buzz('success');
+          setMessage({ kind: 'info', text: 'Relatório salvo no celular. Ele fica na pasta que você escolheu, normalmente Downloads.' });
+        }
       } else {
         await shareReportPdf(opts);
       }
@@ -442,6 +434,7 @@ export default function Pressao() {
           <Text style={{ fontSize: 13, color: colors.muted, textAlign: 'center' }}>Toque e segure uma medição para excluir.</Text>
         )}
       </View>
+      <ReportSheet visible={reportSheet} canSendToClinic={canSendReportToClinic} onClose={() => setReportSheet(false)} onChoose={makeReport} />
     </KeyboardAwareScrollView>
   );
 }
