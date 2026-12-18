@@ -56,7 +56,9 @@ Ao tocar na notificação, o app abre em "Meu consultório". Por privacidade, o 
 - O celular do paciente se registra ao entrar no app (tabela `push_tokens`) e se descadastra ao sair da conta.
 
 **Para funcionar, faça uma vez só:**
-1. Ligue o projeto ao EAS com `npx eas-cli@latest init`. Esse comando grava o `projectId` no `app.json`, e sem ele o celular não recebe o endereço de notificação.
+1. ✅ O projeto já está ligado ao EAS como `@cribe/ritmo`, com o `projectId` no `app.json`.
+   - O `google-services.json` do Firebase (projeto `ritmo-ba0a5`) **não fica no GitHub**, porque o repositório é público. O `app.config.js` aponta para ele.
+   - Nas builds, o arquivo vem da variável de arquivo `GOOGLE_SERVICES_JSON` do EAS. Para rodar localmente, coloque o arquivo na raiz do projeto.
 2. Configure as credenciais de envio:
    - **Android:** a chave do Firebase (FCM V1). Veja https://docs.expo.dev/push-notifications/fcm-credentials/
    - **iPhone:** a chave APNs, que o `eas build` oferece criar no primeiro build e exige uma conta paga de desenvolvedor da Apple.
