@@ -400,11 +400,13 @@ function Small({ text, onPress, color }: { text: string; onPress: () => void; co
 }
 
 const REQUEST_OPTIONS = ['Consulta com Dr. Thiago', 'Retorno'];
+const PERIODS = ['Manhã', 'Tarde', 'Qualquer horário'];
 
 /** Asks the clinic for a consultation over WhatsApp. The clinic picks the date. */
 function RequestForm({ visible, onClose, patientName }: { visible: boolean; onClose: () => void; patientName: string }) {
   const insets = useSafeAreaInsets();
   const [title, setTitle] = useState(REQUEST_OPTIONS[0]);
+  const [period, setPeriod] = useState(PERIODS[2]);
   const [notes, setNotes] = useState('');
   const [error, setError] = useState<string | null>(null);
   const hasNumber = !!clinicWhatsappUrl('');
@@ -412,7 +414,7 @@ function RequestForm({ visible, onClose, patientName }: { visible: boolean; onCl
   async function send() {
     setError(null);
     if (!title.trim()) return setError('Escolha ou escreva o que você precisa.');
-    const url = clinicWhatsappUrl(consultRequestMessage({ title, notes, patientName }));
+    const url = clinicWhatsappUrl(consultRequestMessage({ title, period, notes, patientName }));
     if (!url) return;
     try {
       await Linking.openURL(url);
@@ -454,11 +456,20 @@ function RequestForm({ visible, onClose, patientName }: { visible: boolean; onCl
             </View>
           </View>
 
+          <View style={{ gap: 10 }}>
+            <Text style={{ fontSize: 15, fontWeight: '700', color: colors.text }}>Período que prefere</Text>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+              {PERIODS.map((o) => (
+                <Chip key={o} text={o} on={period === o} onPress={() => setPeriod(o)} />
+              ))}
+            </View>
+          </View>
+
           <Field
             label="Observações (opcional)"
             value={notes}
             onChangeText={setNotes}
-            placeholder="Ex.: prefiro de manhã, trazer resultado de exame"
+            placeholder="Ex.: trazer resultado de exame"
             multiline
             style={{ minHeight: 90, textAlignVertical: 'top', paddingTop: 14 }}
           />

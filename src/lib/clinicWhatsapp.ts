@@ -3,6 +3,8 @@ import { clinic } from './clinic';
 export type ConsultRequest = {
   /** What the patient wants, e.g. "Retorno". */
   title: string;
+  /** Preferred period, e.g. "Manhã". The clinic picks the date and time. */
+  period?: string | null;
   notes?: string | null;
   patientName?: string | null;
 };
@@ -20,6 +22,7 @@ export function consultRequestMessage(d: ConsultRequest): string {
     '',
     `• ${d.title.trim()}`,
   ];
+  if (d.period?.trim()) lines.push(`• Período que prefiro: ${d.period.trim().toLowerCase()}`);
   if (d.notes?.trim()) lines.push(`• Observações: ${d.notes.trim()}`);
   lines.push('', 'Enviado pelo app Ritmo.');
   return lines.join('\n');

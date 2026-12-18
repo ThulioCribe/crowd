@@ -2,7 +2,8 @@ import { clinicWhatsappUrl, consultRequestMessage } from '../clinicWhatsapp';
 
 describe('consultRequestMessage', () => {
   it('names the patient, the request and the notes', () => {
-    const m = consultRequestMessage({ title: 'Retorno', notes: 'Prefiro de manhã', patientName: 'Maria' });
+    const m = consultRequestMessage({ title: 'Retorno', period: 'Manhã', notes: 'Prefiro de manhã', patientName: 'Maria' });
+    expect(m).toContain('• Período que prefiro: manhã');
     expect(m).toContain('Sou Maria, paciente do');
     expect(m).toContain('agendar uma consulta');
     expect(m).toContain('• Retorno');
@@ -10,7 +11,7 @@ describe('consultRequestMessage', () => {
   });
   it('has no date, time or exam, and leaves out empty notes', () => {
     const m = consultRequestMessage({ title: 'Consulta com Dr. Thiago', notes: ' ' });
-    expect(m).not.toMatch(/Data|horário|exame|Observações/i);
+    expect(m).not.toMatch(/Data|horário|exame|Observações|Período/i);
   });
 });
 
