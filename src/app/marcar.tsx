@@ -9,6 +9,7 @@ import {
   bookingPatients,
   bookPatient,
   CALENDAR_ERRORS,
+  moveAppointment,
   calendarDay,
   clinicDate,
   clinicInstant,
@@ -25,10 +26,14 @@ const HERO = '#9E1B2D';
 const DAYS_AHEAD = 30;
 const LENGTHS = [30, 45, 60];
 
-/** Book a patient in the clinic Google Calendar (doctor and secretary). */
+/**
+ * Book a patient in the clinic Google Calendar (doctor and secretary).
+ * With ?remarcar=<appointment id> it picks a new time for that appointment.
+ */
 export default function Marcar() {
   const insets = useSafeAreaInsets();
-  const params = useLocalSearchParams<{ paciente?: string }>();
+  const params = useLocalSearchParams<{ paciente?: string; remarcar?: string; nome?: string; titulo?: string; de?: string }>();
+  const moving = params.remarcar ?? null;
 
   const [now] = useState(() => new Date());
   const days = useMemo(
@@ -56,11 +61,12 @@ export default function Marcar() {
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
+    if (moving) return;
     bookingPatients().then((r) => {
       if (r.error) return setError(CALENDAR_ERRORS[r.error]);
       setPatients(r.data?.patients ?? []);
     });
-  }, []);
+  }, [moving]);
 
   useEffect(() => {
     let live = true;
@@ -74,7 +80,9 @@ export default function Marcar() {
     };
   }, [date]);
 
-  const slots = useMemo(() => (events ? daySlots(date, events, minutes, now) : []), [date, events, minutes, now]);
+  // When rescheduling, the appointment's own current time does not count as busy.
+  const others = useMemo(() => (events && params.de ? events.filter((e) => e.start !== new Date(params.de!).toISOString()) : events), [events, params.de]);
+  const slots = useMemo(() => (others ? daySlots(date, others, minutes, now) : []), [date, others, minutes, now]);
   const patient = patients?.find((p) => p.id === patientId) ?? null;
   const shown = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -87,7 +95,32 @@ export default function Marcar() {
     setTime(null);
   }
 
+  async function move(force = false) {
+    if (!moving || !time) return setError('Escolha o novo horário.');
+    setError(null);
+    setBusy(true);
+    const r = await moveAppointment({ appointmentId: moving, date, time, force });
+    setBusy(false);
+    if (r.error === 'busy') {
+      return Alert.alert('Horário ocupado', `Já existe na agenda: ${(r.clash ?? []).join(', ') || 'outro compromisso'}. Remarcar assim mesmo?`, [
+        { text: 'Escolher outro', style: 'cancel' },
+        { text: 'Remarcar assim mesmo', onPress: () => move(true) },
+      ]);
+    }
+    if (r.error) {
+      buzz('error');
+      return setError(CALENDAR_ERRORS[r.error as CalendarError]);
+    }
+    buzz('success');
+    flushClinicPush();
+    const when = clinicInstant(date, time).toLocaleString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' });
+    Alert.alert('Consulta remarcada', `${params.nome || 'Paciente'} · ${when}.\n\nA agenda do Google e o app do paciente já foram atualizados, e ele recebeu um aviso para confirmar o novo horário.`, [
+      { text: 'OK', onPress: () => router.back() },
+    ]);
+  }
+
   async function submit(force = false) {
+    if (moving) return move(force);
     setError(null);
     if (!patient) return setError('Escolha o paciente.');
     if (!time) return setError('Escolha o horário.');
@@ -124,15 +157,26 @@ export default function Marcar() {
           <Pressable accessibilityRole="button" onPress={() => router.back()} hitSlop={12} style={{ alignSelf: 'flex-start', paddingVertical: 8 }}>
             <Text style={{ fontSize: 17, fontWeight: '700', color: '#fff' }}>‹ Voltar</Text>
           </Pressable>
-          <Text style={{ marginTop: 6, fontSize: 30, fontWeight: '800', color: '#fff', letterSpacing: -0.5 }}>Marcar consulta</Text>
+          <Text style={{ marginTop: 6, fontSize: 30, fontWeight: '800', color: '#fff', letterSpacing: -0.5 }}>{moving ? 'Remarcar' : 'Marcar consulta'}</Text>
           <Text style={{ marginTop: 4, fontSize: 16, color: 'rgba(255,255,255,0.85)' }}>
-            Fica na agenda do Google do consultório e aparece no app do paciente.
+            {moving ? 'Escolha o novo dia e horário. A duração continua a mesma.' : 'Fica na agenda do Google do consultório e aparece no app do paciente.'}
           </Text>
         </View>
 
         <View style={{ paddingHorizontal: 20, marginTop: -48, gap: 16 }}>
+          {moving && (
+            <View style={card}>
+              <Text style={h}>Remarcando</Text>
+              <Text style={{ fontSize: 17, fontWeight: '800', color: colors.text }}>{params.nome || 'Paciente'}</Text>
+              <Text style={{ fontSize: 15, color: colors.muted }}>
+                {params.titulo || 'Consulta'}
+                {params.de ? ` · hoje marcada para ${new Date(params.de).toLocaleString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' })}` : ''}
+              </Text>
+            </View>
+          )}
+
           {/* 1. Patient */}
-          <View style={card}>
+          {!moving && <View style={card}>
             <Text style={h}>Paciente</Text>
             {patient ? (
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
@@ -173,7 +217,7 @@ export default function Marcar() {
                 ))}
               </>
             )}
-          </View>
+          </View>}
 
           {/* 2. Day and time, with the Google Calendar of that day */}
           <View style={card}>
@@ -249,7 +293,7 @@ export default function Marcar() {
           </View>
 
           {/* 3. Details */}
-          <View style={card}>
+          {!moving && <View style={card}>
             <Text style={h}>Tipo</Text>
             <Chips options={[{ key: 'consulta', label: 'Consulta' }, { key: 'exame', label: 'Exame' }]} value={kind} onChange={(k) => setKind(k as BookingKind)} />
             <Text style={h}>Duração</Text>
@@ -266,10 +310,15 @@ export default function Marcar() {
               placeholderTextColor="#A9A1A1"
               style={[input, { minHeight: 80, paddingTop: 12, textAlignVertical: 'top' }]}
             />
-          </View>
+          </View>}
 
           {error && <Text style={{ fontSize: 15, lineHeight: 21, color: colors.danger, fontWeight: '600' }}>{error}</Text>}
-          <Button title={time ? `Marcar às ${time}` : 'Marcar consulta'} onPress={() => submit()} loading={busy} disabled={!patient || !time} />
+          <Button
+            title={moving ? (time ? `Remarcar para ${time}` : 'Escolha o novo horário') : time ? `Marcar às ${time}` : 'Marcar consulta'}
+            onPress={() => submit()}
+            loading={busy}
+            disabled={moving ? !time : !patient || !time}
+          />
         </View>
       </KeyboardAwareScrollView>
     </View>

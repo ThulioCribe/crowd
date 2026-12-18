@@ -8,6 +8,10 @@
 //   { action: 'create', patientId, date: 'YYYY-MM-DD', time: 'HH:MM', minutes, kind, title?, notes?, force? }
 //       books the patient: creates the event in Google Calendar, copies it to
 //       the patient's Consultas right away and sends the patient a notice.
+//   { action: 'move', appointmentId, date, time, minutes?, force? }
+//       reschedules a clinic appointment (Google Calendar and the patient's app)
+//   { action: 'cancel', appointmentId }
+//       removes it from Google Calendar and from the patient's app
 //
 // A service account cannot invite guests on a personal Google account, so the
 // event carries the patient's app id in its private extended properties
@@ -86,6 +90,8 @@ async function listEvents(timeMin: string, timeMax: string): Promise<GEvent[]> {
 
 const isDate = (s: unknown): s is string => typeof s === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(s) && !Number.isNaN(Date.parse(`${s}T00:00:00${OFFSET}`));
 const isTime = (s: unknown): s is string => typeof s === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(s);
+const LENGTHS = [15, 20, 30, 40, 45, 60, 90, 120];
+const whenText = (d: Date) => d.toLocaleString('pt-BR', { timeZone: TZ, weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' });
 const text = (s: unknown, max: number) => (typeof s === 'string' ? s.trim().slice(0, max) : '');
 
 function startOf(e: GEvent) {
@@ -150,7 +156,7 @@ Deno.serve(async (req) => {
     if (body.action === 'create') {
       const minutes = Number(body.minutes);
       const kind = body.kind === 'exame' ? 'exame' : 'consulta';
-      if (typeof body.patientId !== 'string' || !isDate(body.date) || !isTime(body.time) || ![15, 20, 30, 40, 45, 60, 90, 120].includes(minutes)) {
+      if (typeof body.patientId !== 'string' || !isDate(body.date) || !isTime(body.time) || !LENGTHS.includes(minutes)) {
         return json({ error: 'bad_request' }, 400);
       }
       const start = new Date(`${body.date}T${body.time}:00${OFFSET}`);
@@ -207,7 +213,7 @@ Deno.serve(async (req) => {
       // The next sync reads the calendar again instead of a copy without this event.
       await admin.from('calendar_cache').update({ fetched_at: new Date(0).toISOString() }).eq('id', 1);
 
-      const when = start.toLocaleString('pt-BR', { timeZone: TZ, weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' });
+      const when = whenText(start);
       await admin.from('push_outbox').insert({
         audience: 'patient',
         patient_id: patient.id,
@@ -218,6 +224,78 @@ Deno.serve(async (req) => {
       });
 
       return json({ ok: true, eventId: event.id });
+    }
+
+    if (body.action === 'move' || body.action === 'cancel') {
+      if (typeof body.appointmentId !== 'string') return json({ error: 'bad_request' }, 400);
+      const { data: appt } = await admin
+        .from('appointments')
+        .select('id, user_id, external_id, title, kind, scheduled_at')
+        .eq('id', body.appointmentId)
+        .eq('source', 'clinic')
+        .maybeSingle();
+      const eventId = appt?.external_id?.match(/^gcal:(.+):[0-9a-f-]{36}$/)?.[1];
+      if (!appt || !eventId) return json({ error: 'not_found' }, 404);
+      const token = await googleAccessToken('https://www.googleapis.com/auth/calendar.events');
+      const eventUrl = `${eventsUrl()}/${encodeURIComponent(eventId)}`;
+      const noun = appt.kind === 'exame' ? 'Exame' : 'Consulta';
+
+      if (body.action === 'cancel') {
+        const res = await fetch(eventUrl, { method: 'DELETE', headers: { Authorization: `Bearer ${token}` } });
+        if (res.status === 403) return json({ error: 'no_write_permission' }, 200);
+        // 404/410: already gone from Google Calendar, remove it from the app anyway.
+        if (!res.ok && res.status !== 404 && res.status !== 410) throw new Error(`google delete ${res.status}`);
+        await admin.from('appointments').delete().like('external_id', `gcal:${eventId}:%`);
+        await admin.from('calendar_cache').update({ fetched_at: new Date(0).toISOString() }).eq('id', 1);
+        await admin.from('push_outbox').insert({
+          audience: 'patient',
+          patient_id: appt.user_id,
+          kind: 'consulta_desmarcada',
+          title: `${noun} desmarcada`,
+          body: `${appt.title} de ${whenText(new Date(appt.scheduled_at))} foi desmarcada pelo consultório. Em caso de dúvida, fale com a secretária.`,
+          url: '/agenda',
+        });
+        return json({ ok: true });
+      }
+
+      if (!isDate(body.date) || !isTime(body.time)) return json({ error: 'bad_request' }, 400);
+      const start = new Date(`${body.date}T${body.time}:00${OFFSET}`);
+      if (start.getTime() < Date.now() - 5 * 60000) return json({ error: 'past' }, 400);
+      const current = await fetch(eventUrl, { headers: { Authorization: `Bearer ${token}` } });
+      if (current.status === 403) return json({ error: 'no_write_permission' }, 200);
+      if (current.status === 404 || current.status === 410) return json({ error: 'not_found' }, 404);
+      if (!current.ok) throw new Error(`google get ${current.status}`);
+      const ev = (await current.json()) as GEvent;
+      // Keep the length the event had unless another one was chosen.
+      const oldLength = ev.start?.dateTime && ev.end?.dateTime ? (Date.parse(ev.end.dateTime) - Date.parse(ev.start.dateTime)) / 60000 : 30;
+      const minutes = LENGTHS.includes(Number(body.minutes)) ? Number(body.minutes) : Math.min(Math.max(oldLength, 15), 240);
+      const end = new Date(start.getTime() + minutes * 60000);
+
+      if (body.force !== true) {
+        const clash = (await listEvents(start.toISOString(), end.toISOString())).filter((e) => e.start?.dateTime && e.id !== eventId);
+        if (clash.length) return json({ error: 'busy', with: clash.map((e) => e.summary?.trim() || '(sem título)') }, 409);
+      }
+
+      const res = await fetch(eventUrl, {
+        method: 'PATCH',
+        headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ start: { dateTime: `${body.date}T${body.time}:00${OFFSET}`, timeZone: TZ }, end: { dateTime: end.toISOString(), timeZone: TZ } }),
+      });
+      if (res.status === 403) return json({ error: 'no_write_permission' }, 200);
+      if (!res.ok) throw new Error(`google patch ${res.status}`);
+
+      // A new time asks the patient to confirm again (guard_clinic_appointments clears the answer).
+      await admin.from('appointments').update({ scheduled_at: start.toISOString() }).like('external_id', `gcal:${eventId}:%`);
+      await admin.from('calendar_cache').update({ fetched_at: new Date(0).toISOString() }).eq('id', 1);
+      await admin.from('push_outbox').insert({
+        audience: 'patient',
+        patient_id: appt.user_id,
+        kind: 'consulta_remarcada',
+        title: `${noun} remarcada`,
+        body: `${appt.title}: novo horário ${whenText(start)}. Toque para ver e confirmar.`,
+        url: '/agenda',
+      });
+      return json({ ok: true });
     }
 
     return json({ error: 'bad_request' }, 400);

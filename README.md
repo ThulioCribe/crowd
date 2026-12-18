@@ -165,7 +165,7 @@ Na área do consultório, a aba **Agenda** tem o botão **Marcar consulta**. Ele
 
 - Para marcar, a conta de serviço precisa da permissão **"Fazer alterações nos eventos"** na agenda. Só para ler, basta "Ver todos os detalhes do evento".
 - O Google não deixa uma conta de serviço convidar pessoas numa conta pessoal. Por isso, o evento leva o código do paciente no app (propriedade privada `ritmoPatientId`), e a sincronização reconhece esse código além do e-mail do convidado.
-- Para desmarcar ou remarcar, apague ou mova o evento no Google Agenda. O app do paciente atualiza na próxima vez que ele abrir a aba Consultas.
+- **Remarcar e desmarcar:** cada consulta da aba Agenda tem os botões **Remarcar**, que abre os horários livres e mantém a duração, e **Desmarcar**. A mudança vai para o Google Agenda e para o app do paciente, que recebe um aviso. Remarcar pede a confirmação de presença de novo. Mexer direto no Google Agenda também funciona: o app do paciente atualiza na próxima vez que ele abrir a aba Consultas.
 
 Algumas dicas de uso:
 - Use um evento por paciente.

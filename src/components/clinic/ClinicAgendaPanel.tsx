@@ -1,6 +1,8 @@
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { Linking, Pressable, Text, View } from 'react-native';
+import { Alert, Linking, Pressable, Text, View } from 'react-native';
+import { CALENDAR_ERRORS, cancelAppointment } from '../../lib/clinicCalendar';
+import { flushClinicPush } from '../../lib/push';
 import { supabase } from '../../lib/supabase';
 import { LoadError, SkeletonCard } from '../feedback';
 import { Button, colors, elevated } from '../ui';
@@ -41,6 +43,27 @@ export function ClinicAgendaPanel() {
       load();
     }, [load]),
   );
+
+  function reschedule(r: Row) {
+    router.push({ pathname: '/marcar', params: { remarcar: r.id, nome: r.patient_name ?? '', titulo: r.title, de: r.scheduled_at } });
+  }
+
+  function cancel(r: Row) {
+    const when = new Date(r.scheduled_at).toLocaleString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' });
+    Alert.alert('Desmarcar?', `${r.patient_name || 'Paciente'} · ${r.title}, ${when}.\n\nSai da agenda do Google e do app do paciente, que recebe um aviso.`, [
+      { text: 'Voltar', style: 'cancel' },
+      {
+        text: 'Desmarcar',
+        style: 'destructive',
+        onPress: async () => {
+          const res = await cancelAppointment(r.id);
+          if (res.error) return Alert.alert('Não foi possível desmarcar', CALENDAR_ERRORS[res.error]);
+          flushClinicPush();
+          load();
+        },
+      },
+    ]);
+  }
 
   if (failed) return <LoadError onRetry={load} />;
   if (!rows) return <SkeletonCard lines={4} />;
@@ -95,6 +118,10 @@ export function ClinicAgendaPanel() {
                     <Small text="WhatsApp" onPress={() => Linking.openURL(`https://wa.me/55${phone}`)} />
                   </View>
                 ) : null}
+                <View style={{ flexDirection: 'row', gap: 8 }}>
+                  <Small text="Remarcar" onPress={() => reschedule(r)} />
+                  <Small text="Desmarcar" onPress={() => cancel(r)} />
+                </View>
               </View>
             );
           })}

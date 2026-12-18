@@ -54,7 +54,7 @@ export function daySlots(date: string, events: CalendarEvent[], minutes: number,
   return out;
 }
 
-export type CalendarError = 'not_configured' | 'forbidden' | 'no_write_permission' | 'busy' | 'past' | 'patient_not_found' | 'failed' | 'offline';
+export type CalendarError = 'not_configured' | 'forbidden' | 'no_write_permission' | 'busy' | 'past' | 'patient_not_found' | 'not_found' | 'failed' | 'offline';
 
 async function call<T>(body: Record<string, unknown>): Promise<{ data?: T; error?: CalendarError; clash?: string[] }> {
   const { data, error } = await supabase.functions.invoke('clinic-calendar', { body });
@@ -80,6 +80,11 @@ export const bookingPatients = () => call<{ patients: BookingPatient[] }>({ acti
 export const bookPatient = (b: { patientId: string; date: string; time: string; minutes: number; kind: BookingKind; title?: string; notes?: string; force?: boolean }) =>
   call<{ ok: true; eventId: string }>({ action: 'create', ...b });
 
+/** New time for a clinic appointment (keeps its length). */
+export const moveAppointment = (b: { appointmentId: string; date: string; time: string; force?: boolean }) => call<{ ok: true }>({ action: 'move', ...b });
+/** Removes a clinic appointment from Google Calendar and from the patient's app. */
+export const cancelAppointment = (appointmentId: string) => call<{ ok: true }>({ action: 'cancel', appointmentId });
+
 export const CALENDAR_ERRORS: Record<CalendarError, string> = {
   not_configured: 'A agenda do Google ainda não está ligada ao app.',
   forbidden: 'Entre de novo com a verificação em duas etapas para usar a agenda.',
@@ -88,6 +93,7 @@ export const CALENDAR_ERRORS: Record<CalendarError, string> = {
   busy: 'Esse horário já tem um compromisso na agenda.',
   past: 'Esse horário já passou. Escolha outro.',
   patient_not_found: 'Paciente não encontrado. Atualize a lista e tente de novo.',
+  not_found: 'Essa consulta não está mais na agenda do Google. Atualize a agenda.',
   failed: 'Não foi possível falar com a agenda do Google. Tente de novo em instantes.',
   offline: 'Sem conexão com a internet. Tente de novo quando estiver on-line.',
 };
