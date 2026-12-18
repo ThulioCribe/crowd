@@ -103,16 +103,7 @@ export default function Login() {
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
       <KeyboardAwareScrollView bottomOffset={24} keyboardShouldPersistTaps="handled" contentContainerStyle={{ flexGrow: 1, paddingBottom: insets.bottom + 24 }}>
         {/* Hero */}
-        <View style={{ backgroundColor: HERO, paddingTop: insets.top + 14, paddingBottom: 84, paddingHorizontal: 24, overflow: 'hidden' }}>
-          {/* Developer credit: CRIB.co (the app developer) */}
-          <View
-            accessible
-            accessibilityLabel="Criado por CRIB.co"
-            style={{ flexDirection: 'row', alignItems: 'center', gap: 8, alignSelf: 'flex-start', opacity: 0.75, marginBottom: 18 }}
-          >
-            <Image source={require('../../assets/cribco-logo-white.png')} style={{ width: 34, height: 34 }} resizeMode="contain" />
-            <Text style={{ fontSize: 13, fontWeight: '600', color: '#fff', letterSpacing: 0.4 }}>Criado por CRIB.co</Text>
-          </View>
+        <View style={{ backgroundColor: HERO, paddingTop: insets.top + 36, paddingBottom: 84, paddingHorizontal: 24, overflow: 'hidden' }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
             <LogoMark />
             <Text style={{ fontSize: 34, fontWeight: '800', color: '#fff', letterSpacing: -0.5 }}>Ritmo</Text>
@@ -247,6 +238,19 @@ export default function Login() {
           <Text style={{ fontSize: 13, lineHeight: 19, color: colors.muted, textAlign: 'center', paddingHorizontal: 8 }}>
             O Ritmo não substitui a consulta médica. Em emergência, ligue 192 (SAMU).
           </Text>
+          {/* Developer credit: CRIB.co (the app developer) */}
+          <View
+            accessible
+            accessibilityLabel="Criado por CRIB.co"
+            style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, opacity: 0.6, marginTop: 4 }}
+          >
+            <Image
+              source={require('../../assets/cribco-logo-white.png')}
+              style={{ width: 30, height: 30, tintColor: colors.muted }}
+              resizeMode="contain"
+            />
+            <Text style={{ fontSize: 13, fontWeight: '600', color: colors.muted, letterSpacing: 0.4 }}>Criado por CRIB.co</Text>
+          </View>
         </View>
       </KeyboardAwareScrollView>
     </View>
