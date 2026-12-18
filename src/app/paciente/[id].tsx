@@ -9,6 +9,7 @@ import { colors, elevated } from '../../components/ui';
 import { adherence, localDate } from '../../lib/adherence';
 import { logAccess } from '../../lib/accessLog';
 import { buildAlerts } from '../../lib/doctor';
+import { assessMeasure, contextLabel, formatMeasure, KIND_ORDER, MEASURE_KINDS, type HealthMeasure } from '../../lib/measures';
 import { classifyPressure } from '../../lib/pressure';
 import {
   supabase,
@@ -46,19 +47,21 @@ export default function Paciente() {
   const [logs, setLogs] = useState<MedicationLog[]>([]);
   const [health, setHealth] = useState<HealthLog[]>([]);
   const [appts, setAppts] = useState<Appointment[]>([]);
+  const [measures, setMeasures] = useState<HealthMeasure[]>([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     if (!id) return;
     logAccess(id, 'abriu_ficha');
     (async () => {
-      const [p, r, m, l, h, a] = await Promise.all([
+      const [p, r, m, l, h, a, hm] = await Promise.all([
         supabase.from('profiles').select('*').eq('id', id).maybeSingle(),
         supabase.from('pressure_readings').select('*').eq('user_id', id).gte('measured_at', new Date(Date.now() - 90 * DAY).toISOString()).order('measured_at', { ascending: false }),
         supabase.from('medications').select('*').eq('user_id', id).order('created_at'),
         supabase.from('medication_logs').select('*').eq('user_id', id).gte('taken_on', localDate(new Date(Date.now() - 30 * DAY))),
         supabase.from('health_logs').select('*').eq('user_id', id).gte('logged_on', localDate(new Date(Date.now() - 30 * DAY))).order('logged_on', { ascending: false }),
         supabase.from('appointments').select('*').eq('user_id', id).order('scheduled_at'),
+        supabase.from('health_measures').select('*').eq('user_id', id).gte('measured_at', new Date(Date.now() - 30 * DAY).toISOString()).order('measured_at', { ascending: false }),
       ]);
       setProfile(p.data);
       setReadings(r.data ?? []);
@@ -66,6 +69,7 @@ export default function Paciente() {
       setLogs(l.data ?? []);
       setHealth((h.data ?? []).map((x) => ({ ...x, weight_kg: x.weight_kg != null ? Number(x.weight_kg) : null })));
       setAppts(a.data ?? []);
+      setMeasures((hm.data ?? []).map((x) => ({ ...x, value: Number(x.value) })));
       setLoading(false);
     })();
   }, [id]);
@@ -235,6 +239,39 @@ export default function Paciente() {
                   </View>
                   <Text style={{ fontSize: 14, color: issues.length ? colors.primary : '#2E7D4F' }}>{issues.length ? issues.join(' · ') : 'Bem'}</Text>
                   {h.note ? <Text style={{ fontSize: 13, color: colors.muted }}>{h.note}</Text> : null}
+                </View>
+              );
+            })
+          )}
+        </View>
+
+        {/* Other measurements */}
+        <View style={card}>
+          <Label text="Outros registros (30 dias)" />
+          {measures.length === 0 ? (
+            <Text style={{ fontSize: 15, color: colors.muted }}>Sem registros.</Text>
+          ) : (
+            KIND_ORDER.filter((k) => measures.some((x) => x.kind === k)).map((k) => {
+              const rows = measures.filter((x) => x.kind === k);
+              const avg = rows.reduce((n, x) => n + x.value, 0) / rows.length;
+              return (
+                <View key={k} style={{ gap: 2 }}>
+                  <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+                    <Text style={{ fontSize: 15, fontWeight: '800', color: colors.text }}>{MEASURE_KINDS[k].label}</Text>
+                    <Text style={{ fontSize: 14, color: colors.muted }}>
+                      média {formatMeasure(k, avg)} {MEASURE_KINDS[k].unit} · {rows.length} {rows.length === 1 ? 'registro' : 'registros'}
+                    </Text>
+                  </View>
+                  {rows.slice(0, 5).map((x) => {
+                    const flag = assessMeasure(x.kind, x.value, x.context);
+                    const ctx = contextLabel(x.kind, x.context);
+                    return (
+                      <Text key={x.id} style={{ fontSize: 14, color: flag ? colors.primary : colors.muted }}>
+                        {new Date(x.measured_at).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })} · {formatMeasure(x.kind, x.value)} {MEASURE_KINDS[x.kind].unit}
+                        {ctx ? ` · ${ctx}` : ''}
+                      </Text>
+                    );
+                  })}
                 </View>
               );
             })

@@ -20,6 +20,7 @@ const TABLES = [
   { table: 'medication_logs', label: 'Doses tomadas', key: 'user_id' },
   { table: 'appointments', label: 'Consultas e exames', key: 'user_id' },
   { table: 'health_logs', label: 'Diário de saúde', key: 'user_id' },
+  { table: 'health_measures', label: 'Outros registros (glicemia, batimentos, sono e atividade)', key: 'user_id' },
   { table: 'care_plans', label: 'Plano de cuidado', key: 'patient_id' },
   { table: 'clinic_documents', label: 'Documentos do consultório', key: 'patient_id' },
   { table: 'patient_requests', label: 'Pedidos ao consultório', key: 'patient_id' },

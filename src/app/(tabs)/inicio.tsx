@@ -16,6 +16,7 @@ import { localDate } from '../../lib/adherence';
 import { supabase, type Appointment, type CarePlan, type ClinicNotice, type HealthLog, type PressureReading } from '../../lib/supabase';
 import { must, useLoad } from '../../lib/useLoad';
 import { formatKg, weightSummary, weightWeek } from '../../lib/weight';
+import { formatMeasure, KIND_ORDER, latestByKind, MEASURE_KINDS, type HealthMeasure } from '../../lib/measures';
 
 const HERO = '#9E1B2D';
 const DAY = 24 * 60 * 60 * 1000;
@@ -45,7 +46,7 @@ export default function Inicio() {
   const [sharingBusy, setSharingBusy] = useState(false);
   const firstName = String(session?.user.user_metadata?.full_name ?? '').split(' ')[0];
 
-  type Home = { readings: PressureReading[]; health?: HealthLog[]; nextAppt: Appointment | null; notices?: ClinicNotice[]; plan?: CarePlan | null };
+  type Home = { readings: PressureReading[]; health?: HealthLog[]; measures?: HealthMeasure[]; nextAppt: Appointment | null; notices?: ClinicNotice[]; plan?: CarePlan | null };
   const remote = useLoad<Home>('home', async () => {
     const [a, r, h] = await Promise.all([
       supabase
@@ -67,14 +68,20 @@ export default function Inicio() {
         .gte('logged_on', localDate(new Date(Date.now() - 30 * DAY)))
         .order('logged_on', { ascending: false }),
     ]);
-    const [n, p] = await Promise.all([
+    const [n, p, ms] = await Promise.all([
       supabase.from('clinic_notices').select('*').order('created_at', { ascending: false }).limit(5),
       supabase.from('care_plans').select('*').eq('patient_id', session!.user.id).maybeSingle(),
+      supabase
+        .from('health_measures')
+        .select('*')
+        .gte('measured_at', new Date(Date.now() - 30 * DAY).toISOString())
+        .order('measured_at', { ascending: false })
+        .limit(200),
     ]);
     let readings = must(r);
     // Keep the latest reading even if it is older than a week.
     if (readings.length === 0) readings = must(await supabase.from('pressure_readings').select('*').order('measured_at', { ascending: false }).limit(1));
-    return { readings, health: must(h), nextAppt: must(a)[0] ?? null, notices: activeNotices(n.data ?? []), plan: p.data ?? null };
+    return { readings, health: must(h), nextAppt: must(a)[0] ?? null, notices: activeNotices(n.data ?? []), plan: p.data ?? null, measures: (ms.data ?? []).map((m) => ({ ...m, value: Number(m.value) })) };
   });
   const load = remote.reload;
   const queue = useQueue();
@@ -87,6 +94,7 @@ export default function Inicio() {
     [remote.data, queue],
   );
   const weight = useMemo(() => weightSummary(remote.data?.health ?? [], localDate(new Date())), [remote.data]);
+  const lastMeasures = useMemo(() => latestByKind(remote.data?.measures ?? []), [remote.data]);
   const weightStats = useMemo(() => weightWeek(remote.data?.health ?? [], localDate(new Date())), [remote.data]);
   const nextAppt = remote.data?.nextAppt ?? null;
   const notice = remote.data?.notices?.[0] ?? null;
@@ -290,6 +298,42 @@ export default function Inicio() {
               value={weightStats.change == null ? '–' : `${weightStats.change > 0 ? '+' : weightStats.change < 0 ? '−' : ''}${formatKg(Math.abs(weightStats.change))}`}
               label="Variação 7 dias"
             />
+          </View>
+        )}
+
+        {/* Other measurements: glucose, heart rate, sleep, activity */}
+        {remote.status === 'ready' && (
+          <View style={card}>
+            <SectionLabel icon={<PulseIcon color={colors.primary} size={20} />} text="Outros registros" />
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
+              {KIND_ORDER.map((k) => {
+                const m = lastMeasures[k];
+                return (
+                  <Pressable
+                    key={k}
+                    onPress={() => router.push({ pathname: '/registros', params: { tipo: k } })}
+                    accessibilityRole="button"
+                    accessibilityLabel={`${MEASURE_KINDS[k].label}: ${m ? `${formatMeasure(k, m.value)} ${MEASURE_KINDS[k].unit}` : 'sem registro'}`}
+                    style={({ pressed }) => ({
+                      width: '47%',
+                      flexGrow: 1,
+                      borderRadius: 14,
+                      padding: 12,
+                      gap: 2,
+                      backgroundColor: pressed ? colors.primarySoft : '#F6F2F1',
+                    })}
+                  >
+                    <Text style={{ fontSize: 12, fontWeight: '800', color: colors.muted, letterSpacing: 0.5, textTransform: 'uppercase' }}>{MEASURE_KINDS[k].short}</Text>
+                    <Text style={{ fontSize: 22, fontWeight: '800', color: colors.text }} numberOfLines={1} adjustsFontSizeToFit>
+                      {m ? formatMeasure(k, m.value) : '–'}
+                      {m ? <Text style={{ fontSize: 14, fontWeight: '600', color: colors.muted }}> {MEASURE_KINDS[k].unit}</Text> : null}
+                    </Text>
+                    <Text style={{ fontSize: 13, color: colors.muted }} numberOfLines={1}>{m ? relativeTime(m.measured_at) : 'Sem registro'}</Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+            <Button title="Continuar registros" onPress={() => router.push('/registros')} />
           </View>
         )}
 

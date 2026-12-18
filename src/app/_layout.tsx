@@ -85,6 +85,7 @@ export default function RootLayout() {
           <Stack.Screen name="verificacao" />
           <Stack.Screen name="perfil" />
           <Stack.Screen name="diario" />
+          <Stack.Screen name="registros" />
           <Stack.Screen name="consultorio" />
           <Stack.Screen name="orientacoes" />
           <Stack.Screen name="privacidade" />

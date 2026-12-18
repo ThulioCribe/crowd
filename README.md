@@ -71,6 +71,17 @@ Ao tocar na notificação, o app abre em "Meu consultório". Por privacidade, o 
 
 Para ver o que foi enviado, abra Supabase > Table Editor > `push_outbox`. A coluna `result` mostra para quantos celulares cada aviso saiu.
 
+## Outros registros
+
+Na tela inicial, o cartão **Outros registros** mostra o último valor de **glicemia**, **frequência cardíaca**, **sono** e **atividade física**. O botão "Continuar registros" abre a tela `/registros`, onde o paciente anota cada um e vê o histórico.
+
+- Na glicemia, o paciente marca quando mediu: em jejum, antes de comer, 2 horas depois de comer ou em outro horário. Na atividade, marca o tipo, como caminhada ou bicicleta.
+- Os avisos usam valores de referência gerais e **precisam ser revisados pelo médico** (`src/lib/measures.ts`):
+  - glicemia abaixo de 70, ou de 300 ou mais: aviso urgente, com a orientação de ligar 192 se o paciente passar mal;
+  - glicemia de 100 ou mais em jejum, ou de 200 ou mais em qualquer horário: aviso;
+  - batimentos acima de 120 ou abaixo de 40 em repouso: aviso.
+- Os dados ficam na tabela `health_measures`. O médico vê os últimos 30 dias na ficha do paciente, se o paciente compartilha os dados. Os registros também entram no "Baixar meus dados".
+
 ## Relatório da pressão em PDF
 
 Na aba Pressão, em "Histórico", o paciente toca em **Relatório em PDF** e escolhe 30 ou 90 dias. O app monta um PDF A4 e abre o compartilhamento do celular, com WhatsApp, e-mail, Arquivos e Imprimir. O PDF traz:
