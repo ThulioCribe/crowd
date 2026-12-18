@@ -1,0 +1,7 @@
+{
+  "name": "clinic-share",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Envia um arquivo direto para uma conversa do WhatsApp (Android).",
+  "main": "index.ts"
+}

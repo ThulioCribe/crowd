@@ -80,6 +80,15 @@ Na aba Pressão, em "Histórico", o paciente toca em **Relatório em PDF** e esc
 
 O PDF é criado no próprio celular, sem passar por nenhum servidor. Sem internet, ele sai só com as medições. O código fica em `src/lib/report.ts`, que faz as contas e monta a página, e em `src/lib/reportPdf.ts`, que busca os dados e compartilha.
 
+### Enviar direto ao consultório (Android)
+
+No Android, o app pergunta primeiro **para onde enviar**. Em **WhatsApp do consultório**, o WhatsApp abre já na conversa do número em `src/lib/clinic.ts`, com o PDF anexado e uma mensagem com o nome do paciente. O paciente só toca em enviar. O arquivo chega com um nome como `Relatorio-pressao-Maria-Silva-2026-12-18.pdf`.
+
+- Quem faz isso é o módulo nativo local `modules/clinic-share` (Kotlin). Ele só funciona numa build nova (EAS), e não no Expo Go.
+- Abrir direto na conversa usa um recurso do WhatsApp que não é oficial. Se uma versão do WhatsApp o ignorar, o WhatsApp abre com o PDF e pede para escolher a conversa.
+- Sem WhatsApp instalado, o app abre o compartilhamento normal.
+- No iPhone, a Apple não deixa um app abrir uma conversa específica com um arquivo. Lá o app mostra o compartilhamento, e o paciente escolhe WhatsApp e o consultório.
+
 ## LGPD
 
 Os dados de saúde são dados sensíveis. Antes de lançar o app, ele precisa de:

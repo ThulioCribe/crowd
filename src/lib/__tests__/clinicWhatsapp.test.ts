@@ -1,4 +1,4 @@
-import { clinicWhatsappUrl, consultRequestMessage } from '../clinicWhatsapp';
+import { clinicWhatsappNumber, clinicWhatsappUrl, consultRequestMessage, reportFileName, reportMessage } from '../clinicWhatsapp';
 
 describe('consultRequestMessage', () => {
   it('names the patient, the request and the notes', () => {
@@ -24,5 +24,26 @@ describe('clinicWhatsappUrl', () => {
   });
   it('is null without a number', () => {
     expect(clinicWhatsappUrl('x', '')).toBeNull();
+  });
+});
+
+describe('report to the clinic', () => {
+  it('normalizes the clinic number', () => {
+    expect(clinicWhatsappNumber('5571999001809')).toBe('5571999001809');
+    expect(clinicWhatsappNumber('(71) 99900-1809')).toBe('5571999001809');
+    expect(clinicWhatsappNumber('')).toBeNull();
+  });
+
+  it('writes the message that goes with the PDF', () => {
+    const text = reportMessage('Maria Silva', 30);
+    expect(text).toContain('Sou Maria Silva, paciente do Dr. Thiago Coelho Ribeiro.');
+    expect(text).toContain('últimos 30 dias');
+    expect(reportMessage(null, 90)).toContain('Sou paciente do');
+  });
+
+  it('builds a safe file name', () => {
+    expect(reportFileName('José da Conceição', '2026-12-18')).toBe('Relatorio-pressao-Jose-da-Conceicao-2026-12-18.pdf');
+    expect(reportFileName('  ', '2026-12-18')).toBe('Relatorio-pressao-2026-12-18.pdf');
+    expect(reportFileName('a/b\\c', '2026-12-18')).toBe('Relatorio-pressao-a-b-c-2026-12-18.pdf');
   });
 });

@@ -1,18 +1,24 @@
 import * as Print from 'expo-print';
 import * as Sharing from 'expo-sharing';
+import { canSendFileToWhatsapp, sendFileToWhatsapp } from '../../modules/clinic-share';
 import { localDate } from './adherence';
+import { clinicWhatsappNumber, reportFileName, reportMessage } from './clinicWhatsapp';
 import { reportHtml } from './report';
 import { supabase, type CarePlan, type HealthLog, type Medication, type MedicationLog, type PressureReading } from './supabase';
 
 const DAY = 86400000;
 
+type ReportOptions = { userId: string; fallbackName: string; days: number; readings: PressureReading[] };
+
+/** True when this phone can open the clinic chat in WhatsApp with the PDF already attached (Android build). */
+export const canSendReportToClinic = canSendFileToWhatsapp && clinicWhatsappNumber() != null;
+
 /**
- * Loads what the report needs besides the readings already on screen, builds
- * the A4 PDF and opens the share sheet (WhatsApp, e-mail, Files, print).
- * Medications, the care plan and the diary are optional: offline, the report
- * still goes out with the pressure readings.
+ * Loads what the report needs besides the readings already on screen and
+ * builds the A4 PDF. Medications, the care plan and the diary are optional:
+ * offline, the report still goes out with the pressure readings.
  */
-export async function shareReportPdf(opts: { userId: string; fallbackName: string; days: number; readings: PressureReading[] }) {
+async function buildReportPdf(opts: ReportOptions): Promise<{ uri: string; patientName: string }> {
   const since = localDate(new Date(Date.now() - opts.days * DAY));
   // Each query is optional: a failure (offline) becomes null instead of stopping the report.
   const safe = <T,>(q: PromiseLike<{ data: T | null; error: unknown }>) =>
@@ -28,8 +34,9 @@ export async function shareReportPdf(opts: { userId: string; fallbackName: strin
     safe<HealthLog[]>(supabase.from('health_logs').select('*').gte('logged_on', since)),
   ]);
 
+  const patientName = profile?.full_name?.trim() || opts.fallbackName;
   const html = reportHtml({
-    patientName: profile?.full_name?.trim() || opts.fallbackName,
+    patientName,
     days: opts.days,
     readings: opts.readings,
     meds: medsData && logsData ? medsData : null,
@@ -40,10 +47,42 @@ export async function shareReportPdf(opts: { userId: string; fallbackName: strin
 
   // A4 at 72 dpi.
   const { uri } = await Print.printToFileAsync({ html, width: 595, height: 842 });
+  return { uri, patientName };
+}
+
+async function openShareSheet(uri: string) {
   if (!(await Sharing.isAvailableAsync())) throw new Error('sharing-unavailable');
   await Sharing.shareAsync(uri, {
     mimeType: 'application/pdf',
     UTI: '.pdf', // as in the expo-print docs example
     dialogTitle: 'Enviar relatório de pressão',
   });
+}
+
+/** Builds the PDF and opens the share sheet (WhatsApp, e-mail, Files, print). */
+export async function shareReportPdf(opts: ReportOptions) {
+  const { uri } = await buildReportPdf(opts);
+  await openShareSheet(uri);
+}
+
+/**
+ * Builds the PDF and opens WhatsApp straight in the clinic chat with the file
+ * attached; the patient only taps send. Without WhatsApp (or on a phone that
+ * cannot do it) it falls back to the share sheet.
+ */
+export async function sendReportToClinic(opts: ReportOptions): Promise<'whatsapp' | 'share-sheet'> {
+  const { uri, patientName } = await buildReportPdf(opts);
+  const phone = clinicWhatsappNumber();
+  if (phone) {
+    const sent = await sendFileToWhatsapp(
+      uri,
+      reportFileName(patientName, localDate(new Date())),
+      phone,
+      'application/pdf',
+      reportMessage(patientName, opts.days),
+    );
+    if (sent) return 'whatsapp';
+  }
+  await openShareSheet(uri);
+  return 'share-sheet';
 }
