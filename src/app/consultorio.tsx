@@ -7,6 +7,7 @@ import { Button, colors, elevated } from '../components/ui';
 import { useAuth } from '../lib/auth';
 import { clinic } from '../lib/clinic';
 import { activeNotices, DOC_KIND_LABEL, openDocument, REQUEST_KIND_LABEL, REQUEST_STATUS } from '../lib/clinicDocs';
+import { flushClinicPush } from '../lib/push';
 import { supabase, type CarePlan, type ClinicDocument, type ClinicNotice, type PatientRequest } from '../lib/supabase';
 import { must, useLoad, usePullRefresh } from '../lib/useLoad';
 import { buzz } from '../components/toast';
@@ -52,6 +53,7 @@ export default function Consultorio() {
     });
     setBusy(false);
     if (error) return setMessage({ kind: 'error', text: 'Não foi possível enviar. Verifique a internet e tente de novo.' });
+    flushClinicPush(); // the clinic team is notified of the new request
     buzz();
     setKind(null);
     setText('');

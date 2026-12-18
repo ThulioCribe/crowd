@@ -1,8 +1,10 @@
 // Sends the clinic's queued push notifications (public.push_outbox) through
 // the Expo push service.
 //
-// The clinic app calls this right after posting a notice, answering a request,
-// sending a document or editing a care plan. Database triggers already wrote
+// The app calls this right after posting a notice, answering a request,
+// sending a document or editing a care plan, and after a patient saves
+// something the clinic must know (very high pressure, chest pain or fainting,
+// a new request). Database triggers already wrote
 // the message, so the request carries no content: a caller can only make the
 // queue go out sooner, never choose what is sent or to whom.
 //
@@ -15,9 +17,12 @@ const SUPABASE_URL = Deno.env.get('SUPABASE_URL')!;
 const SERVICE_ROLE_KEY = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
 const EXPO_ACCESS_TOKEN = Deno.env.get('EXPO_ACCESS_TOKEN');
 const EXPO_SEND = 'https://exp.host/--/api/v2/push/send';
-const CHANNEL_ID = 'clinic-messages'; // created by the app (src/lib/push.ts)
+// Android channels, created by the app (src/lib/push.ts).
+const PATIENT_CHANNEL = 'clinic-messages';
+const STAFF_CHANNEL = 'clinic-alerts';
 
-type Outbox = { id: number; patient_id: string | null; title: string; body: string; url: string };
+type Audience = 'patient' | 'doctors' | 'staff';
+type Outbox = { id: number; audience: Audience; patient_id: string | null; title: string; body: string; url: string };
 type Ticket = { status: 'ok' | 'error'; id?: string; message?: string; details?: { error?: string } };
 
 const json = (body: unknown, status = 200) =>
@@ -34,34 +39,47 @@ Deno.serve(async (req) => {
 
   const { data: items, error } = await admin.rpc('claim_push_outbox', { p_limit: 200 });
   if (error) return json({ error: error.message }, 500);
-  const outbox = (items ?? []) as Outbox[];
+  // Rows written before the audience column existed are patient messages.
+  const outbox = ((items ?? []) as Outbox[]).map((o) => ({ ...o, audience: o.audience ?? 'patient' }));
   if (!outbox.length) return json({ sent: 0 });
 
-  // Tokens of the patients involved; notices go to every patient.
-  const needsAll = outbox.some((o) => o.patient_id === null);
-  const ids = [...new Set(outbox.map((o) => o.patient_id).filter((x): x is string => !!x))];
+  // Who receives each message:
+  //   patient: that patient (patient_id), or every patient when patient_id is null
+  //   doctors / staff: the clinic team; patient_id is only who the message is about
   const tokensByUser = new Map<string, string[]>();
   const add = (rows: { token: string; user_id: string }[] | null) => {
     for (const r of rows ?? []) tokensByUser.set(r.user_id, [...(tokensByUser.get(r.user_id) ?? []), r.token]);
   };
-  if (needsAll) {
-    const { data: patients } = await admin.from('profiles').select('id').eq('role', 'patient');
-    const all = (patients ?? []).map((p) => p.id as string);
-    for (let i = 0; i < all.length; i += 500) {
-      add((await admin.from('push_tokens').select('token, user_id').in('user_id', all.slice(i, i + 500))).data);
+  const tokensOf = async (userIds: string[]) => {
+    for (let i = 0; i < userIds.length; i += 500) {
+      add((await admin.from('push_tokens').select('token, user_id').in('user_id', userIds.slice(i, i + 500))).data);
     }
-  } else if (ids.length) {
-    add((await admin.from('push_tokens').select('token, user_id').in('user_id', ids)).data);
-  }
+  };
+  const idsWithRole = async (roles: string[]) =>
+    ((await admin.from('profiles').select('id').in('role', roles)).data ?? []).map((p) => p.id as string);
+
+  const forPatients = outbox.filter((o) => o.audience === 'patient');
+  const allPatients = forPatients.some((o) => o.patient_id === null) ? await idsWithRole(['patient']) : [];
+  const doctors = outbox.some((o) => o.audience !== 'patient') ? await idsWithRole(['doctor']) : [];
+  const secretaries = outbox.some((o) => o.audience === 'staff') ? await idsWithRole(['secretary']) : [];
+  const named = forPatients.map((o) => o.patient_id).filter((x): x is string => !!x);
+  await tokensOf([...new Set([...allPatients, ...named, ...doctors, ...secretaries])]);
+
+  const recipients = (o: Outbox): string[] => {
+    if (o.audience === 'doctors') return doctors;
+    if (o.audience === 'staff') return [...doctors, ...secretaries];
+    return o.patient_id ? [o.patient_id] : allPatients;
+  };
 
   const messages: { outboxId: number; token: string; payload: Record<string, unknown> }[] = [];
   for (const o of outbox) {
-    const tokens = o.patient_id ? tokensByUser.get(o.patient_id) ?? [] : [...tokensByUser.values()].flat();
+    const channelId = o.audience === 'patient' ? PATIENT_CHANNEL : STAFF_CHANNEL;
+    const tokens = [...new Set(recipients(o).flatMap((u) => tokensByUser.get(u) ?? []))];
     for (const token of tokens) {
       messages.push({
         outboxId: o.id,
         token,
-        payload: { to: token, title: o.title, body: o.body, data: { url: o.url }, sound: 'default', channelId: CHANNEL_ID, priority: 'high' },
+        payload: { to: token, title: o.title, body: o.body, data: { url: o.url }, sound: 'default', channelId, priority: 'high' },
       });
     }
   }

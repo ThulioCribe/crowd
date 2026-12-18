@@ -9,7 +9,7 @@ import { ToastHost } from '../components/toast';
 import { colors } from '../components/ui';
 import { AuthProvider, useAuth } from '../lib/auth';
 import { useOnline } from '../lib/net';
-import { registerForClinicPush } from '../lib/push';
+import { notificationTarget, registerForClinicPush } from '../lib/push';
 import { installGlobalErrorHandler, reportError } from '../lib/errorReporting';
 import { flushQueue, useQueueSync } from '../lib/offlineQueue';
 import { useReminderSync } from '../lib/reminderSync';
@@ -55,14 +55,16 @@ function OfflineSync() {
     return () => sub.remove();
   }, []);
 
-  // Tapping an appointment reminder opens the Consultas tab (to confirm or join online);
-  // a message from the clinic opens "Meu consultório".
+  // Tapping a notification opens where it points:
+  // - patient: appointment reminders open Consultas; clinic messages open "Meu consultório";
+  // - clinic team: alerts open the patient's record; new requests open the Pedidos tab.
   const response = Notifications.useLastNotificationResponse();
   useEffect(() => {
-    if (!response || !session || role !== 'patient') return;
+    if (!response || !session || !role) return;
     const url = response.notification.request.content.data?.url;
-    if (response.actionIdentifier === Notifications.DEFAULT_ACTION_IDENTIFIER && (url === '/agenda' || url === '/consultorio')) {
-      router.push(url);
+    if (response.actionIdentifier === Notifications.DEFAULT_ACTION_IDENTIFIER && typeof url === 'string') {
+      const target = notificationTarget(url, role);
+      if (target) router.push(target);
     }
     Notifications.clearLastNotificationResponseAsync().catch(() => {});
   }, [response, session, role]);

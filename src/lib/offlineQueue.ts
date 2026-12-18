@@ -2,6 +2,7 @@ import { secureStorage } from './secureStorage';
 import * as Crypto from 'expo-crypto';
 import { useEffect, useState } from 'react';
 import { isNetworkError } from './net';
+import { flushClinicPush, isAlertPressure } from './push';
 import { supabase } from './supabase';
 
 // Writes made without internet wait here and are sent, in order, as soon as
@@ -24,6 +25,12 @@ const listeners = new Set<(q: QueuedOp[]) => void>();
 
 const storageKey = () => `ritmo.queue.${userId}`;
 const emit = () => listeners.forEach((l) => l(queue));
+
+// A very high reading makes the database queue an alert for the doctor;
+// ask the server to send it right away instead of at the next clinic action.
+function alertsDoctor(op: NewOp) {
+  return op.kind === 'insert' && op.table === 'pressure_readings' && isAlertPressure(op.row.systolic, op.row.diastolic);
+}
 
 async function persist() {
   if (!userId) return;
@@ -72,6 +79,7 @@ export async function flushQueue(): Promise<number> {
   if (flushing || !userId || queue.length === 0) return 0;
   flushing = true;
   let sent = 0;
+  let alert = false;
   try {
     while (queue.length) {
       const op = queue[0];
@@ -82,6 +90,7 @@ export async function flushQueue(): Promise<number> {
 
       if (error && isNetworkError(error)) break;
       if (error && error.code !== '23505') console.warn('[queue] dropped write rejected by server', op.table, error.message);
+      if (!error && alertsDoctor(op)) alert = true;
       queue = queue.slice(1);
       sent++;
       await persist();
@@ -91,6 +100,7 @@ export async function flushQueue(): Promise<number> {
     if (!isNetworkError(e)) console.warn('[queue] flush failed', e);
   } finally {
     flushing = false;
+    if (alert) flushClinicPush();
   }
   return sent;
 }
@@ -117,7 +127,10 @@ export async function writeOrQueue(op: NewOp): Promise<'sent' | 'queued' | { err
   } catch (e) {
     error = { message: String((e as Error)?.message ?? e) };
   }
-  if (!error) return 'sent';
+  if (!error) {
+    if (alertsDoctor(op)) flushClinicPush();
+    return 'sent';
+  }
   if (isNetworkError(error)) {
     await enqueue(op);
     return 'queued';

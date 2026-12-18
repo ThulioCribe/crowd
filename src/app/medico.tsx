@@ -1,4 +1,4 @@
-import { router, useFocusEffect } from 'expo-router';
+import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Pressable, RefreshControl, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -15,7 +15,7 @@ import { clearUserCache } from '../lib/cache';
 import { logAccess } from '../lib/accessLog';
 import { useProfileAccess } from '../lib/role';
 import { supabase } from '../lib/supabase';
-import { unregisterClinicPush } from '../lib/push';
+import { registerForClinicPush, unregisterClinicPush } from '../lib/push';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
 
 const HERO = '#9E1B2D';
@@ -31,13 +31,17 @@ export default function Medico() {
   const { role } = useProfileAccess();
   const isDoctor = role === 'doctor';
   const [tab, setTab] = useState<'pacientes' | 'agenda' | 'pedidos' | 'recados' | null>(null);
+  // A "new request" notification opens this screen on the Pedidos tab.
+  const { aba } = useLocalSearchParams<{ aba?: string }>();
   const [openRequests, setOpenRequests] = useState<number | null>(null);
-  const current = tab ?? (role === 'secretary' ? 'pedidos' : 'pacientes');
+  const current = tab ?? (role === 'secretary' || aba === 'pedidos' ? 'pedidos' : 'pacientes');
 
   // The clinic area requires two-step verification (the database enforces it too).
   useEffect(() => {
     supabase.auth.mfa.getAuthenticatorAssuranceLevel().then(({ data }) => {
       if (data && data.currentLevel !== 'aal2') router.replace('/verificacao');
+      // Alerts about patients only reach a phone that finished two-step verification.
+      else if (data) registerForClinicPush('staff');
     });
   }, []);
 

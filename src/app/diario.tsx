@@ -6,6 +6,7 @@ import Svg, { Circle, Line, Polyline, Text as SvgText } from 'react-native-svg';
 import { CachedNote, LoadError, SkeletonCard } from '../components/feedback';
 import { Button, colors, elevated } from '../components/ui';
 import { useAuth } from '../lib/auth';
+import { flushClinicPush } from '../lib/push';
 import { supabase, type HealthLog } from '../lib/supabase';
 import { must, useLoad, usePullRefresh } from '../lib/useLoad';
 import { buzz } from '../components/toast';
@@ -102,6 +103,8 @@ export default function Diario() {
       setMessage({ kind: 'error', text: 'Não foi possível salvar. Verifique a internet e tente de novo; o que você marcou continua na tela.' });
       return;
     }
+    // Chest pain or fainting alerts the doctor (queued by the database); send it now.
+    if (symptoms.some((s) => URGENT.includes(s))) flushClinicPush();
     await load();
     buzz(symptoms.some((s) => URGENT.includes(s)) ? 'error' : 'success');
 
