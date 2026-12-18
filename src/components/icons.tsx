@@ -37,3 +37,12 @@ export function CalendarIcon({ color, size = 26 }: IconProps) {
     </Svg>
   );
 }
+
+export function ScaleIcon({ color, size = 26 }: IconProps) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
+      <Rect x={3.5} y={3.5} width={17} height={17} rx={4} />
+      <Path d="M8 9a5 5 0 0 1 8 0M12 9l1.5-2" />
+    </Svg>
+  );
+}

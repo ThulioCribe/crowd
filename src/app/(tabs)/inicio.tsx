@@ -4,7 +4,7 @@ import { Linking, Pressable, RefreshControl, ScrollView, Text, View } from 'reac
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AppMenu, MenuButton } from '../../components/AppMenu';
 import { CachedNote, LoadError, SkeletonCard } from '../../components/feedback';
-import { PillIcon, PulseIcon } from '../../components/icons';
+import { PulseIcon, ScaleIcon } from '../../components/icons';
 import { Button, colors, elevated } from '../../components/ui';
 import { useAuth } from '../../lib/auth';
 import { setSharing, useProfileAccess } from '../../lib/role';
@@ -12,10 +12,10 @@ import { clinic } from '../../lib/clinic';
 import { classifyPressure } from '../../lib/pressure';
 import { useQueue } from '../../lib/offlineQueue';
 import { activeNotices } from '../../lib/clinicDocs';
-import { supabase, type Appointment, type CarePlan, type ClinicNotice, type Medication, type PressureReading } from '../../lib/supabase';
+import { localDate } from '../../lib/adherence';
+import { supabase, type Appointment, type CarePlan, type ClinicNotice, type HealthLog, type PressureReading } from '../../lib/supabase';
 import { must, useLoad } from '../../lib/useLoad';
-
-const NO_MEDS: never[] = [];
+import { formatKg, weightSummary } from '../../lib/weight';
 
 const HERO = '#9E1B2D';
 const DAY = 24 * 60 * 60 * 1000;
@@ -45,9 +45,9 @@ export default function Inicio() {
   const [sharingBusy, setSharingBusy] = useState(false);
   const firstName = String(session?.user.user_metadata?.full_name ?? '').split(' ')[0];
 
-  type Home = { readings: PressureReading[]; meds: Medication[]; nextAppt: Appointment | null; notices?: ClinicNotice[]; plan?: CarePlan | null };
+  type Home = { readings: PressureReading[]; health?: HealthLog[]; nextAppt: Appointment | null; notices?: ClinicNotice[]; plan?: CarePlan | null };
   const remote = useLoad<Home>('home', async () => {
-    const [a, r, m] = await Promise.all([
+    const [a, r, h] = await Promise.all([
       supabase
         .from('appointments')
         .select('*')
@@ -60,7 +60,12 @@ export default function Inicio() {
         .select('*')
         .gte('measured_at', new Date(Date.now() - 7 * DAY).toISOString())
         .order('measured_at', { ascending: false }),
-      supabase.from('medications').select('*').eq('active', true),
+      supabase
+        .from('health_logs')
+        .select('*')
+        .not('weight_kg', 'is', null)
+        .order('logged_on', { ascending: false })
+        .limit(10),
     ]);
     const [n, p] = await Promise.all([
       supabase.from('clinic_notices').select('*').order('created_at', { ascending: false }).limit(5),
@@ -69,7 +74,7 @@ export default function Inicio() {
     let readings = must(r);
     // Keep the latest reading even if it is older than a week.
     if (readings.length === 0) readings = must(await supabase.from('pressure_readings').select('*').order('measured_at', { ascending: false }).limit(1));
-    return { readings, meds: must(m), nextAppt: must(a)[0] ?? null, notices: activeNotices(n.data ?? []), plan: p.data ?? null };
+    return { readings, health: must(h), nextAppt: must(a)[0] ?? null, notices: activeNotices(n.data ?? []), plan: p.data ?? null };
   });
   const load = remote.reload;
   const queue = useQueue();
@@ -81,7 +86,7 @@ export default function Inicio() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [remote.data, queue],
   );
-  const meds = remote.data?.meds ?? NO_MEDS;
+  const weight = useMemo(() => weightSummary(remote.data?.health ?? [], localDate(new Date())), [remote.data]);
   const nextAppt = remote.data?.nextAppt ?? null;
   const notice = remote.data?.notices?.[0] ?? null;
   const plan = remote.data?.plan ?? null;
@@ -107,20 +112,6 @@ export default function Inicio() {
       pulse: pulses.length ? Math.round(pulses.reduce((a, b) => a + b, 0) / pulses.length) : null,
     };
   }, [readings]);
-
-  const doses = useMemo(() => {
-    const now = new Date();
-    const nowMin = now.getHours() * 60 + now.getMinutes();
-    const list = meds.flatMap((m) =>
-      m.times.map((t) => {
-        const [h, mi] = t.split(':').map(Number);
-        return { key: `${m.id}-${t}`, time: t, minutes: h * 60 + mi, name: m.name, dose: m.dose };
-      }),
-    );
-    list.sort((a, b) => a.minutes - b.minutes);
-    const nextKey = list.find((d) => d.minutes >= nowMin)?.key;
-    return list.map((d) => ({ ...d, past: d.minutes < nowMin, next: d.key === nextKey }));
-  }, [meds]);
 
   const today = new Date().toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' });
 
@@ -232,51 +223,54 @@ export default function Inicio() {
           </View>
         )}
 
-        {/* Today's medication */}
-        <View style={card}>
+        {/* Weight (from the health diary) */}
+        <Pressable
+          onPress={() => router.push('/diario')}
+          accessibilityRole="button"
+          accessibilityLabel={weight ? `Peso: ${formatKg(weight.kg)} quilos. Abrir o diário de saúde` : 'Anotar o peso no diário de saúde'}
+          style={({ pressed }) => [card, { backgroundColor: pressed ? '#FBF6F5' : '#fff' }]}
+        >
           <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-            <SectionLabel icon={<PillIcon color={colors.primary} size={20} />} text="Remédios de hoje" />
-            <Pressable accessibilityRole="button" onPress={() => router.push('/remedios')} hitSlop={8}>
-              <Text style={{ fontSize: 15, fontWeight: '700', color: colors.primary }}>Ver todos</Text>
-            </Pressable>
-          </View>
-          {doses.length === 0 ? (
-            <>
-              <Text style={{ fontSize: 17, lineHeight: 24, color: colors.muted }}>
-                Cadastre seus remédios para receber um aviso na hora de cada dose.
+            <SectionLabel icon={<ScaleIcon color={colors.primary} size={20} />} text="Peso" />
+            {weight && (
+              <Text style={{ fontSize: 14, color: colors.muted }}>
+                {weight.isToday ? 'hoje' : relativeTime(`${weight.loggedOn}T12:00:00`)}
               </Text>
-              <Button variant="secondary" title="Cadastrar remédio" onPress={() => router.push('/remedios')} />
+            )}
+          </View>
+          {weight ? (
+            <>
+              <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 8 }}>
+                <Text style={{ fontSize: 44, fontWeight: '800', color: colors.text, letterSpacing: -1, lineHeight: 50 }}>{formatKg(weight.kg)}</Text>
+                <Text style={{ fontSize: 17, color: colors.muted, marginBottom: 8 }}>kg</Text>
+              </View>
+              {weight.change != null && (
+                <Text style={{ fontSize: 15, color: colors.muted }}>
+                  {weight.change === 0
+                    ? 'Igual à pesagem anterior'
+                    : `${weight.change > 0 ? '+' : '−'}${formatKg(Math.abs(weight.change))} kg desde a pesagem anterior`}
+                </Text>
+              )}
+              {plan?.target_weight_kg ? (
+                <Text style={{ fontSize: 15, color: colors.muted }}>Sua meta: {formatKg(Number(plan.target_weight_kg))} kg</Text>
+              ) : null}
+              {weight.rapidGain && (
+                <View style={{ backgroundColor: '#FFF4E0', borderRadius: 12, padding: 12 }}>
+                  <Text style={{ fontSize: 15, lineHeight: 21, color: '#7A4B00', fontWeight: '600' }}>
+                    Seu peso subiu rápido. Isso pode ser retenção de líquido: entre em contato com o consultório.
+                  </Text>
+                </View>
+              )}
             </>
           ) : (
-            <View>
-              {doses.map((d, i) => (
-                <View
-                  key={d.key}
-                  style={{
-                    flexDirection: 'row',
-                    alignItems: 'center',
-                    gap: 14,
-                    paddingVertical: 12,
-                    borderTopWidth: i === 0 ? 0 : 1,
-                    borderTopColor: '#F0EBE9',
-                    opacity: d.past ? 0.5 : 1,
-                  }}
-                >
-                  <Text style={{ width: 58, fontSize: 18, fontWeight: '800', color: d.next ? colors.primary : colors.text }}>{d.time}</Text>
-                  <View style={{ flex: 1 }}>
-                    <Text style={{ fontSize: 17, fontWeight: '700', color: colors.text }}>{d.name}</Text>
-                    {d.dose ? <Text style={{ fontSize: 15, color: colors.muted }}>{d.dose}</Text> : null}
-                  </View>
-                  {d.next && (
-                    <View style={{ backgroundColor: '#FBE9EB', borderRadius: 999, paddingHorizontal: 10, paddingVertical: 4 }}>
-                      <Text style={{ fontSize: 13, fontWeight: '800', color: colors.primary }}>PRÓXIMA</Text>
-                    </View>
-                  )}
-                </View>
-              ))}
-            </View>
+            <Text style={{ fontSize: 17, lineHeight: 24, color: colors.muted }}>
+              Anote seu peso para acompanhar a evolução. Pese-se de manhã, depois de ir ao banheiro e antes do café.
+            </Text>
           )}
-        </View>
+          {!weight?.isToday && (
+            <Button variant="secondary" title="Anotar o peso de hoje" onPress={() => router.push('/diario')} />
+          )}
+        </Pressable>
 
         {/* Next appointment */}
         <Pressable onPress={() => router.push('/agenda')} accessibilityRole="button" style={({ pressed }) => [card, { flexDirection: 'row', alignItems: 'center', gap: 14, backgroundColor: pressed ? '#FBF6F5' : '#fff' }]}>
@@ -309,7 +303,7 @@ export default function Inicio() {
 
         {/* Shortcuts */}
         <View style={{ flexDirection: 'row', gap: 12 }}>
-          <Shortcut title="Diário de saúde" hint="Peso e sintomas" onPress={() => router.push('/diario')} />
+          <Shortcut title="Diário de saúde" hint="Sintomas e peso" onPress={() => router.push('/diario')} />
           <Shortcut title="Orientações" hint="Cuidados do dia a dia" onPress={() => router.push('/orientacoes')} />
         </View>
         <Shortcut title="Meu consultório" hint="Plano de cuidado, receitas e pedidos ao consultório" onPress={() => router.push('/consultorio')} />
