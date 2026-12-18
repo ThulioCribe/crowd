@@ -101,7 +101,7 @@ O PDF é criado no próprio celular, sem passar por nenhum servidor. Sem interne
 Ao tocar em **Relatório em PDF**, abre um painel com o período (30 ou 90 dias) e as opções:
 
 - **Enviar ao consultório (WhatsApp)**: só no Android; veja abaixo.
-- **Enviar ao consultório (e-mail)**: abre o app de e-mail do celular com o endereço em `src/lib/clinic.ts` (`email`, hoje um endereço de TESTE), o assunto, a mensagem e o PDF anexado. Funciona no Android e no iPhone.
+- **Enviar ao consultório (e-mail)**: abre o app de e-mail do celular com o endereço em `src/lib/clinic.ts` (`email`), o assunto, a mensagem e o PDF anexado. Funciona no Android e no iPhone.
 - **Baixar no celular**: no Android, abre o "Salvar como" do próprio sistema, com o nome do arquivo preenchido, e o paciente escolhe a pasta, normalmente Downloads. No iPhone, abre o compartilhamento, que tem "Salvar em Arquivos".
 - **Compartilhar (e-mail, outros apps)**: abre o compartilhamento normal.
 
