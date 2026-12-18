@@ -1,7 +1,9 @@
 import { router, useFocusEffect } from 'expo-router';
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Alert, Linking, Pressable, Text, View } from 'react-native';
-import { CALENDAR_ERRORS, cancelAppointment } from '../../lib/clinicCalendar';
+import { CALENDAR_ERRORS, calendarDay, cancelAppointment, clinicDate, clinicTime, type CalendarEvent } from '../../lib/clinicCalendar';
+import type { Appointment } from '../../lib/supabase';
+import { dayKey, MonthCalendar } from '../MonthCalendar';
 import { flushClinicPush } from '../../lib/push';
 import { supabase } from '../../lib/supabase';
 import { LoadError, SkeletonCard } from '../feedback';
@@ -25,17 +27,49 @@ const STATUS = {
   pending: { label: 'Aguardando resposta', color: '#6B6262', bg: '#F1ECEA' },
 } as const;
 
-/** Next 14 days of clinic appointments with each patient's confirmation (doctor and secretary). */
+/**
+ * Clinic agenda (doctor and secretary): a month calendar with the days that
+ * have something in the clinic Google Calendar, and each day's appointments
+ * with the patient's confirmation. Without a chosen day: the next 14 days.
+ */
 export function ClinicAgendaPanel() {
   const [rows, setRows] = useState<Row[] | null>(null);
   const [failed, setFailed] = useState(false);
+  const [month, setMonth] = useState(() => new Date());
+  const [day, setDay] = useState<string | null>(() => dayKey(new Date()));
+  // Google Calendar of the month shown (all events, also those not booked in the app).
+  const [google, setGoogle] = useState<{ month: string; events: CalendarEvent[] } | null>(null);
+  const [reloads, setReloads] = useState(0);
+  const [now] = useState(() => Date.now());
+  const monthId = `${month.getFullYear()}-${String(month.getMonth() + 1).padStart(2, '0')}`;
 
   const load = useCallback(async () => {
     setFailed(false);
-    const { data, error } = await supabase.rpc('clinic_agenda', { days: 14 });
+    setReloads((n) => n + 1);
+    const { data, error } = await supabase.rpc('clinic_agenda', { days: 60 });
     if (error) return setFailed(true);
     setRows((data ?? []) as Row[]);
   }, []);
+
+  useEffect(() => {
+    let live = true;
+    const days = new Date(month.getFullYear(), month.getMonth() + 1, 0).getDate();
+    calendarDay(`${monthId}-01`, days).then((r) => {
+      if (live) setGoogle({ month: monthId, events: r.data?.events ?? [] });
+    });
+    return () => {
+      live = false;
+    };
+  }, [month, monthId, reloads]);
+
+  const events = useMemo(() => (google?.month === monthId ? google.events : []), [google, monthId]);
+  // Dots on the calendar: app appointments by kind, other Google events as consultas.
+  const marks = useMemo(() => {
+    const appts = (rows ?? []).map((r) => ({ scheduled_at: r.scheduled_at, kind: r.kind }));
+    const taken = new Set(appts.map((a) => new Date(a.scheduled_at).getTime()));
+    const others = events.filter((e) => !taken.has(new Date(e.start).getTime())).map((e) => ({ scheduled_at: e.start, kind: 'consulta' as const }));
+    return [...appts, ...others] as unknown as Appointment[];
+  }, [rows, events]);
 
   // Reload when coming back from "Marcar consulta".
   useFocusEffect(
@@ -68,30 +102,69 @@ export function ClinicAgendaPanel() {
   if (failed) return <LoadError onRetry={load} />;
   if (!rows) return <SkeletonCard lines={4} />;
 
-  const count = (k: keyof typeof STATUS) => rows.filter((r) => (r.attendance ?? 'pending') === k).length;
+  const upcoming = rows.filter((r) => new Date(r.scheduled_at).getTime() < now + 14 * 86400000);
+  const count = (k: keyof typeof STATUS) => upcoming.filter((r) => (r.attendance ?? 'pending') === k).length;
+  const shownRows = day ? rows.filter((r) => dayKey(new Date(r.scheduled_at)) === day) : upcoming;
+  const rowTimes = new Set(rows.map((r) => new Date(r.scheduled_at).getTime()));
+  // Google events of the chosen day that are not an app appointment (other patients, blocks, meetings).
+  const dayEvents = day ? events.filter((e) => dayKey(new Date(e.start)) === day && !rowTimes.has(new Date(e.start).getTime())) : [];
+  const chosen = day ? (() => {
+    const [y, m, d] = day.split('-').map(Number);
+    return new Date(y, m, d, 12);
+  })() : null;
+  const chosenPast = chosen ? clinicDate(chosen) < clinicDate(new Date(now)) : false;
   const days = new Map<string, Row[]>();
-  for (const r of rows) {
+  for (const r of shownRows) {
     const label = new Date(r.scheduled_at).toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' });
     days.set(label, [...(days.get(label) ?? []), r]);
   }
 
   return (
     <View style={{ gap: 12 }}>
-      <Button title="Marcar consulta" onPress={() => router.push('/marcar')} />
-      <View style={{ flexDirection: 'row', gap: 8 }}>
+      <View style={card}>
+        <MonthCalendar month={month} items={marks} selected={day} onSelect={setDay} onMonthChange={setMonth} />
+      </View>
+
+      {chosen ? (
+        <>
+          <Text style={{ fontSize: 20, fontWeight: '800', color: colors.text, textTransform: 'capitalize' }}>
+            {chosen.toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' })}
+          </Text>
+          {!chosenPast && <Button title="Marcar neste dia" onPress={() => router.push({ pathname: '/marcar', params: { dia: clinicDate(chosen) } })} />}
+          {shownRows.length === 0 && dayEvents.length === 0 && <Text style={{ fontSize: 16, color: colors.muted }}>Nada marcado neste dia.</Text>}
+        </>
+      ) : (
+        <Button title="Marcar consulta" onPress={() => router.push('/marcar')} />
+      )}
+
+      {dayEvents.length > 0 && (
+        <View style={card}>
+          <Text style={{ fontSize: 16, fontWeight: '800', color: colors.text }}>Outros compromissos na agenda do Google</Text>
+          {dayEvents.map((e) => (
+            <View key={e.id} style={{ flexDirection: 'row', gap: 10 }}>
+              <Text style={{ fontSize: 15, fontWeight: '800', color: colors.primary, minWidth: 96 }}>{e.allDay ? 'Dia todo' : `${clinicTime(e.start)}–${clinicTime(e.end)}`}</Text>
+              <Text style={{ flex: 1, fontSize: 15, color: colors.text }}>{e.title}</Text>
+            </View>
+          ))}
+        </View>
+      )}
+
+      {!day && <View style={{ flexDirection: 'row', gap: 8 }}>
         <Count n={count('confirmed')} label="Confirmaram" color={STATUS.confirmed.color} />
         <Count n={count('pending')} label="Aguardando" color={colors.text} />
         <Count n={count('cancel_requested')} label="Não vão" color={STATUS.cancel_requested.color} />
-      </View>
-      <Text style={{ fontSize: 14, lineHeight: 20, color: colors.muted }}>
-        Próximos 14 dias da agenda do consultório. Aparecem as consultas marcadas por aqui e as do Google Agenda com o e-mail do paciente como convidado.
-      </Text>
+      </View>}
+      {!day && (
+        <Text style={{ fontSize: 14, lineHeight: 20, color: colors.muted }}>
+          Próximos 14 dias. Toque num dia do calendário para ver só aquele dia. Aparecem as consultas marcadas por aqui e as do Google Agenda com o e-mail do paciente como convidado.
+        </Text>
+      )}
 
-      {rows.length === 0 && <Text style={{ fontSize: 16, color: colors.muted }}>Nenhuma consulta marcada.</Text>}
+      {!day && upcoming.length === 0 && <Text style={{ fontSize: 16, color: colors.muted }}>Nenhuma consulta marcada.</Text>}
 
-      {[...days.entries()].map(([day, list]) => (
-        <View key={day} style={{ gap: 8 }}>
-          <Text style={{ fontSize: 17, fontWeight: '800', color: colors.text, textTransform: 'capitalize', marginTop: 4 }}>{day}</Text>
+      {[...days.entries()].map(([label, list]) => (
+        <View key={label} style={{ gap: 8 }}>
+          {!day && <Text style={{ fontSize: 17, fontWeight: '800', color: colors.text, textTransform: 'capitalize', marginTop: 4 }}>{label}</Text>}
           {list.map((r) => {
             const st = STATUS[r.attendance ?? 'pending'];
             const phone = (r.patient_phone ?? '').replace(/\D/g, '');

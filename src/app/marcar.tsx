@@ -32,7 +32,7 @@ const LENGTHS = [30, 45, 60];
  */
 export default function Marcar() {
   const insets = useSafeAreaInsets();
-  const params = useLocalSearchParams<{ paciente?: string; remarcar?: string; nome?: string; titulo?: string; de?: string }>();
+  const params = useLocalSearchParams<{ paciente?: string; remarcar?: string; nome?: string; titulo?: string; de?: string; dia?: string }>();
   const moving = params.remarcar ?? null;
 
   const [now] = useState(() => new Date());
@@ -48,7 +48,8 @@ export default function Marcar() {
   const [patients, setPatients] = useState<BookingPatient[] | null>(null);
   const [patientId, setPatientId] = useState<string | null>(params.paciente ?? null);
   const [query, setQuery] = useState('');
-  const [date, setDate] = useState(days[0]);
+  // "Marcar neste dia" from the Agenda calendar opens on that day.
+  const [date, setDate] = useState(() => (params.dia && days.includes(params.dia) ? params.dia : days[0]));
   // Google Calendar of the chosen day (null while that day loads).
   const [day, setDay] = useState<{ date: string; events: CalendarEvent[] } | null>(null);
   const events = day?.date === date ? day.events : null;
