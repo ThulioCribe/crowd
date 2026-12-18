@@ -1,3 +1,7 @@
+## Project context
+
+Ritmo is the app of **one doctor only**: the patients of Dr. Thiago Coelho Ribeiro's cardiology practice (data in `src/lib/clinic.ts`). It is not a platform for several doctors or clinics: there is one practice, one doctor, his secretary and his patients. Design features, texts, store listing and marketing for that audience, and do not add multi-clinic or multi-doctor features unless asked.
+
 This is an Expo/React Native mobile application. Prioritize mobile-first patterns, performance, and cross-platform compatibility.
 
 ## Expo has changed — do not trust your training data

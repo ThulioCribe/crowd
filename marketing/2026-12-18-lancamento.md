@@ -278,19 +278,9 @@ Contagem feita por programa (caracteres Unicode, com espaços e quebras de linha
 
 ---
 
-## 3. Variações (para impulsionar posts ou anúncio pago, se o médico decidir)
+## 3. Anúncio pago
 
-**Títulos**
-1. Para quem acompanha a pressão: o Ritmo ajuda a anotar e lembrar.
-2. Pacientes do Dr. Thiago: o consultório agora no seu celular.
-3. Remédio na hora certa e pressão anotada, num app só.
-
-**Chamadas**
-1. Baixe o Ritmo
-2. Conheça o app do consultório
-3. Instale e crie sua conta
-
-Em anúncio pago, não usar perguntas como "Você tem pressão alta?" nem "Você toma remédio para o coração?" (expõem a condição de saúde de quem vê; regra da Meta e do Google). Público sugerido: só pessoas que já seguem o perfil do consultório ou moram perto, sem segmentação por doença.
+Não se aplica. O Ritmo é só dos pacientes do Dr. Thiago, então a divulgação é feita pelos canais do próprio consultório (Instagram, WhatsApp, recepção e consulta), sem anúncio para o público em geral.
 
 ---
 
@@ -319,7 +309,7 @@ Em anúncio pago, não usar perguntas como "Você tem pressão alta?" nem "Você
 5. **Só Android?** Assumi lançamento só na Google Play. Se o app sair também na App Store, ajustar "Android" na mensagem de WhatsApp, no cartaz e nos Stories.
 6. **Compartilhamento com o médico e alertas para o consultório.** De propósito, não anunciei que o médico recebe alerta de pressão alta, para o paciente não achar que está sendo vigiado 24 horas. Decidir se quer citar ("se você permitir, o médico vê suas medições").
 7. **Aparecer no Reels.** O roteiro não mostra ninguém. Se o senhor quiser gravar a fala de abertura, pode; a assinatura com CRM e RQE continua na tela.
-8. **Impulsionar ou não.** Os posts são orgânicos. Se quiser anúncio pago, usar as variações do item 3, com público sem segmentação por doença. Nenhum gasto foi feito.
+8. **Divulgação só nos canais do consultório.** Os posts são orgânicos e para quem já é paciente. Sem anúncio pago para o público em geral.
 9. **Lista de envio do WhatsApp.** Confirmar que os pacientes da lista aceitaram receber mensagens do consultório.
 
 Fontes da conferência do CFM:
