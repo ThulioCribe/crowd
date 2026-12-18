@@ -5,9 +5,11 @@
 //       every event of the clinic calendar in that window (busy times)
 //   { action: 'patients' }
 //       the clinic's patients in the app (to choose whom to book)
-//   { action: 'create', patientId, date: 'YYYY-MM-DD', time: 'HH:MM', minutes, kind, title?, notes?, force? }
+//   { action: 'create', patientId, date: 'YYYY-MM-DD', time: 'HH:MM', minutes, kind, title?, notes?, online?, meetUrl?, force? }
 //       books the patient: creates the event in Google Calendar, copies it to
 //       the patient's Consultas right away and sends the patient a notice.
+//       Online without meetUrl: asks Google for a Meet link; if Google refuses
+//       (it may for a service account), books it anyway and says meetMissing.
 //   { action: 'move', appointmentId, date, time, minutes?, force? }
 //       reschedules a clinic appointment (Google Calendar and the patient's app)
 //   { action: 'cancel', appointmentId }
@@ -65,6 +67,7 @@ type GEvent = {
   id: string;
   status?: string;
   summary?: string;
+  hangoutLink?: string;
   start?: { dateTime?: string; date?: string };
   end?: { dateTime?: string; date?: string };
   attendees?: { email?: string }[];
@@ -92,6 +95,7 @@ const isDate = (s: unknown): s is string => typeof s === 'string' && /^\d{4}-\d{
 const isTime = (s: unknown): s is string => typeof s === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(s);
 const LENGTHS = [15, 20, 30, 40, 45, 60, 90, 120];
 const whenText = (d: Date) => d.toLocaleString('pt-BR', { timeZone: TZ, weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' });
+const httpsUrl = (s: unknown) => (typeof s === 'string' && /^https:\/\/[^\s]{4,300}$/.test(s.trim()) ? s.trim() : '');
 const text = (s: unknown, max: number) => (typeof s === 'string' ? s.trim().slice(0, max) : '');
 
 function startOf(e: GEvent) {
@@ -174,27 +178,62 @@ Deno.serve(async (req) => {
 
       const title = text(body.title, 80) || (kind === 'exame' ? 'Exame' : 'Consulta');
       const notes = text(body.notes, 500);
+      const online = body.online === true;
+      const givenUrl = online ? httpsUrl(body.meetUrl) : '';
+      if (online && body.meetUrl && !givenUrl) return json({ error: 'bad_link' }, 400);
       const name = patient.full_name?.trim() || patient.email || 'Paciente';
       const token = await googleAccessToken('https://www.googleapis.com/auth/calendar.events');
-      const res = await fetch(eventsUrl(), {
-        method: 'POST',
-        headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          summary: `${title} · ${name}`,
-          description: [`Marcado pelo app Ritmo.`, `Paciente: ${name}`, patient.phone ? `Telefone: ${patient.phone}` : '', patient.email ? `E-mail: ${patient.email}` : '', notes ? `\n${notes}` : '']
-            .filter(Boolean)
-            .join('\n'),
-          start: { dateTime: `${body.date}T${body.time}:00${OFFSET}`, timeZone: TZ },
-          end: { dateTime: end.toISOString(), timeZone: TZ },
-          extendedProperties: { private: { ritmoPatientId: patient.id, ritmoTitle: title, ritmoKind: kind, ...(notes ? { ritmoNotes: notes } : {}) } },
-        }),
-      });
+      const base = {
+        summary: `${title}${online ? ' (online)' : ''} · ${name}`,
+        description: [
+          `Marcado pelo app Ritmo.`,
+          `Paciente: ${name}`,
+          patient.phone ? `Telefone: ${patient.phone}` : '',
+          patient.email ? `E-mail: ${patient.email}` : '',
+          online ? `Consulta online${givenUrl ? `: ${givenUrl}` : ''}` : 'Consulta presencial',
+          notes ? `\n${notes}` : '',
+        ]
+          .filter(Boolean)
+          .join('\n'),
+        ...(online ? { location: givenUrl || 'Consulta online' } : {}),
+        start: { dateTime: `${body.date}T${body.time}:00${OFFSET}`, timeZone: TZ },
+        end: { dateTime: end.toISOString(), timeZone: TZ },
+        extendedProperties: {
+          private: {
+            ritmoPatientId: patient.id,
+            ritmoTitle: title,
+            ritmoKind: kind,
+            ...(notes ? { ritmoNotes: notes } : {}),
+            ...(online ? { ritmoOnline: '1' } : {}),
+            ...(givenUrl ? { ritmoMeetUrl: givenUrl } : {}),
+          },
+        },
+      };
+      const create = (withMeet: boolean) =>
+        fetch(withMeet ? `${eventsUrl()}?conferenceDataVersion=1` : eventsUrl(), {
+          method: 'POST',
+          headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+          body: JSON.stringify(
+            withMeet ? { ...base, conferenceData: { createRequest: { requestId: crypto.randomUUID(), conferenceSolutionKey: { type: 'hangoutsMeet' } } } } : base,
+          ),
+        });
+      const askMeet = online && !givenUrl;
+      let res = await create(askMeet);
+      let meetMissing = false;
+      if (askMeet && res.status === 400) {
+        // Google may refuse to create Meet links for a service account: book without it.
+        console.error('clinic-calendar meet', await res.text());
+        meetMissing = true;
+        res = await create(false);
+      }
       if (res.status === 403 || res.status === 404) {
         console.error('clinic-calendar create', res.status, await res.text());
         return json({ error: 'no_write_permission' }, 200);
       }
       if (!res.ok) throw new Error(`google create ${res.status}`);
       const event = (await res.json()) as GEvent;
+      const meetUrl = givenUrl || (event.hangoutLink?.startsWith('https://meet.google.com/') ? event.hangoutLink : '');
+      if (askMeet && !meetUrl) meetMissing = true;
 
       // Show it in the patient's Consultas and in the clinic agenda right away.
       const { error: apptError } = await admin.from('appointments').upsert(
@@ -206,6 +245,8 @@ Deno.serve(async (req) => {
           title,
           scheduled_at: start.toISOString(),
           notes: notes || null,
+          location: online ? 'Consulta online' : null,
+          meet_url: meetUrl || null,
         },
         { onConflict: 'external_id' },
       );
@@ -218,12 +259,12 @@ Deno.serve(async (req) => {
         audience: 'patient',
         patient_id: patient.id,
         kind: 'consulta_marcada',
-        title: kind === 'exame' ? 'Exame marcado' : 'Consulta marcada',
-        body: `${title}: ${when}. Toque para ver e confirmar.`,
+        title: kind === 'exame' ? 'Exame marcado' : online ? 'Consulta online marcada' : 'Consulta marcada',
+        body: `${title}${online ? ' online' : ''}: ${when}. Toque para ver e confirmar.`,
         url: '/agenda',
       });
 
-      return json({ ok: true, eventId: event.id });
+      return json({ ok: true, eventId: event.id, meetUrl: meetUrl || null, meetMissing });
     }
 
     if (body.action === 'move' || body.action === 'cancel') {

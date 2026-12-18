@@ -54,7 +54,7 @@ export function daySlots(date: string, events: CalendarEvent[], minutes: number,
   return out;
 }
 
-export type CalendarError = 'not_configured' | 'forbidden' | 'no_write_permission' | 'busy' | 'past' | 'patient_not_found' | 'not_found' | 'failed' | 'offline';
+export type CalendarError = 'not_configured' | 'forbidden' | 'no_write_permission' | 'busy' | 'past' | 'patient_not_found' | 'not_found' | 'bad_link' | 'failed' | 'offline';
 
 async function call<T>(body: Record<string, unknown>): Promise<{ data?: T; error?: CalendarError; clash?: string[] }> {
   const { data, error } = await supabase.functions.invoke('clinic-calendar', { body });
@@ -77,8 +77,19 @@ async function call<T>(body: Record<string, unknown>): Promise<{ data?: T; error
 
 export const calendarDay = (from: string, days = 1) => call<{ events: CalendarEvent[] }>({ action: 'list', from, days });
 export const bookingPatients = () => call<{ patients: BookingPatient[] }>({ action: 'patients' });
-export const bookPatient = (b: { patientId: string; date: string; time: string; minutes: number; kind: BookingKind; title?: string; notes?: string; force?: boolean }) =>
-  call<{ ok: true; eventId: string }>({ action: 'create', ...b });
+export const bookPatient = (b: {
+  patientId: string;
+  date: string;
+  time: string;
+  minutes: number;
+  kind: BookingKind;
+  title?: string;
+  notes?: string;
+  /** Online appointment; without meetUrl, Google is asked for a Meet link. */
+  online?: boolean;
+  meetUrl?: string;
+  force?: boolean;
+}) => call<{ ok: true; eventId: string; meetUrl: string | null; meetMissing: boolean }>({ action: 'create', ...b });
 
 /** New time for a clinic appointment (keeps its length). */
 export const moveAppointment = (b: { appointmentId: string; date: string; time: string; force?: boolean }) => call<{ ok: true }>({ action: 'move', ...b });
@@ -94,6 +105,7 @@ export const CALENDAR_ERRORS: Record<CalendarError, string> = {
   past: 'Esse horário já passou. Escolha outro.',
   patient_not_found: 'Paciente não encontrado. Atualize a lista e tente de novo.',
   not_found: 'Essa consulta não está mais na agenda do Google. Atualize a agenda.',
+  bad_link: 'O link da videochamada precisa começar com https://. Confira e tente de novo.',
   failed: 'Não foi possível falar com a agenda do Google. Tente de novo em instantes.',
   offline: 'Sem conexão com a internet. Tente de novo quando estiver on-line.',
 };

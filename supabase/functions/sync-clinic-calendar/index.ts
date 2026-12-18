@@ -73,7 +73,7 @@ type GEvent = {
   meetUrl?: string;
   extendedProperties?: { private?: Record<string, string> };
   // Tags set by clinic-calendar when the event was booked from the app.
-  ritmo?: { patientId?: string; title?: string; kind?: string; notes?: string };
+  ritmo?: { patientId?: string; title?: string; kind?: string; notes?: string; online?: boolean; meetUrl?: string };
 };
 
 const stripHtml = (s?: string) =>
@@ -127,6 +127,9 @@ async function clinicEvents(admin: any, timeMin: string): Promise<GEvent[]> {
               title: e.extendedProperties.private.ritmoTitle,
               kind: e.extendedProperties.private.ritmoKind,
               notes: e.extendedProperties.private.ritmoNotes,
+              online: e.extendedProperties.private.ritmoOnline === '1',
+              // A link typed in the app (Meet, Zoom...); https only.
+              meetUrl: e.extendedProperties.private.ritmoMeetUrl?.startsWith('https://') ? e.extendedProperties.private.ritmoMeetUrl : undefined,
             }
           : undefined,
       });
@@ -172,10 +175,10 @@ Deno.serve(async (req) => {
           kind,
           title,
           scheduled_at: new Date(start).toISOString(),
-          location: e.location?.trim() || null,
+          location: e.ritmo?.online ? 'Consulta online' : e.location?.trim() || null,
           // The description of an app booking has the patient's contact for the clinic.
           notes: e.ritmo ? e.ritmo.notes?.trim() || null : stripHtml(e.description),
-          meet_url: e.meetUrl ?? null,
+          meet_url: e.meetUrl ?? e.ritmo?.meetUrl ?? null,
         };
       });
       const { error } = await admin.from('appointments').upsert(rows, { onConflict: 'external_id', ignoreDuplicates: false });

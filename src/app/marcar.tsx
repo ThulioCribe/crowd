@@ -56,6 +56,8 @@ export default function Marcar() {
   const [time, setTime] = useState<string | null>(null);
   const [minutes, setMinutes] = useState(30);
   const [kind, setKind] = useState<BookingKind>('consulta');
+  const [online, setOnline] = useState(false);
+  const [link, setLink] = useState('');
   const [title, setTitle] = useState('');
   const [notes, setNotes] = useState('');
   const [busy, setBusy] = useState(false);
@@ -126,7 +128,18 @@ export default function Marcar() {
     if (!patient) return setError('Escolha o paciente.');
     if (!time) return setError('Escolha o horário.');
     setBusy(true);
-    const r = await bookPatient({ patientId: patient.id, date, time, minutes, kind, title: title.trim() || undefined, notes: notes.trim() || undefined, force });
+    const r = await bookPatient({
+      patientId: patient.id,
+      date,
+      time,
+      minutes,
+      kind,
+      title: title.trim() || undefined,
+      notes: notes.trim() || undefined,
+      online,
+      meetUrl: online && link.trim() ? link.trim() : undefined,
+      force,
+    });
     setBusy(false);
     if (r.error === 'busy') {
       return Alert.alert('Horário ocupado', `Já existe na agenda: ${(r.clash ?? []).join(', ') || 'outro compromisso'}. Marcar assim mesmo?`, [
@@ -141,7 +154,12 @@ export default function Marcar() {
     buzz('success');
     flushClinicPush();
     const when = clinicInstant(date, time).toLocaleString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' });
-    Alert.alert('Consulta marcada', `${patient.full_name ?? 'Paciente'} · ${when}.\n\nJá está na agenda do Google e no app do paciente, que recebeu um aviso para confirmar.`, [
+    const meet = !online
+      ? ''
+      : r.data?.meetMissing
+        ? '\n\nO Google não criou o link do Meet. Abra o evento no Google Agenda, toque em "Adicionar videoconferência do Google Meet" e salve: o link chega ao paciente na próxima vez que ele abrir o app.'
+        : '\n\nO paciente vai ver o botão "Entrar na consulta" no app.';
+    Alert.alert(online ? 'Consulta online marcada' : 'Consulta marcada', `${patient.full_name ?? 'Paciente'} · ${when}.\n\nJá está na agenda do Google e no app do paciente, que recebeu um aviso para confirmar.${meet}`, [
       { text: 'OK', onPress: () => router.back() },
     ]);
   }
@@ -297,6 +315,25 @@ export default function Marcar() {
           {!moving && <View style={card}>
             <Text style={h}>Tipo</Text>
             <Chips options={[{ key: 'consulta', label: 'Consulta' }, { key: 'exame', label: 'Exame' }]} value={kind} onChange={(k) => setKind(k as BookingKind)} />
+            <Text style={h}>Atendimento</Text>
+            <Chips options={[{ key: 'presencial', label: 'Presencial' }, { key: 'online', label: 'Online (vídeo)' }]} value={online ? 'online' : 'presencial'} onChange={(k) => setOnline(k === 'online')} />
+            {online && (
+              <>
+                <Text style={{ fontSize: 14, lineHeight: 20, color: colors.muted }}>
+                  O app cria o link do Google Meet sozinho. Se preferir outro link (Zoom, Meet seu), cole abaixo.
+                </Text>
+                <TextInput
+                  value={link}
+                  onChangeText={setLink}
+                  placeholder="https://… (opcional)"
+                  placeholderTextColor="#A9A1A1"
+                  autoCapitalize="none"
+                  autoCorrect={false}
+                  keyboardType="url"
+                  style={input}
+                />
+              </>
+            )}
             <Text style={h}>Duração</Text>
             <Chips options={LENGTHS.map((m) => ({ key: String(m), label: m === 60 ? '1 hora' : `${m} min` }))} value={String(minutes)} onChange={(k) => { setMinutes(Number(k)); setTime(null); }} />
             <Text style={h}>Título para o paciente (opcional)</Text>
