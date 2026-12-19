@@ -253,6 +253,7 @@ O QUE VOCÊ PODE FAZER NO RITMO
 • Receber um aviso de pressão muito alta: se a medição chegar a 180/110 ou mais, o app mostra um alerta orientando a procurar atendimento.
 • Lembrar dos remédios: cadastre o remédio, a dose e os horários e receba uma notificação todos os dias, na hora certa.
 • Fazer o diário: anote o peso e os sintomas do dia.
+• Outros registros: anote a glicemia, os batimentos, as horas de sono e a atividade física, tudo junto para o seu médico acompanhar.
 • Acompanhar consultas e exames: veja as consultas marcadas pelo consultório, receba lembretes e confirme se vai comparecer. Nas consultas online, entre pelo Google Meet com um toque.
 • Usar o "Meu consultório": receba recados do consultório, veja o seu plano de cuidado e abra cópias de receitas, pedidos de exame e atestados enviados pelo médico.
 • Fazer pedidos: peça retorno, renovação de receita ou pedido de exame e acompanhe a resposta.
